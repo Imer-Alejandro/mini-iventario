@@ -132,10 +132,7 @@ export async function getAuthenticatedUser(request: Request): Promise<Authentica
   };
 }
 
-export async function requirePermission(
-  request: Request,
-  permission: PermissionCode,
-): Promise<AuthorizationResult> {
+export async function requireAuthenticatedUser(request: Request): Promise<AuthorizationResult> {
   if (
     process.env.NODE_ENV === "test" &&
     process.env.TEST_AUTH_TOKEN &&
@@ -157,6 +154,16 @@ export async function requirePermission(
   if (!user) {
     return { ok: false, response: NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 }) };
   }
+  return { ok: true, user };
+}
+
+export async function requirePermission(
+  request: Request,
+  permission: PermissionCode,
+): Promise<AuthorizationResult> {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.ok) return auth;
+  const { user } = auth;
   if (!user.permissions.includes(permission)) {
     return { ok: false, response: NextResponse.json({ error: "No tienes permiso para realizar esta acción." }, { status: 403 }) };
   }

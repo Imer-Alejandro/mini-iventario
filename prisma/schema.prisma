@@ -320,21 +320,52 @@ model StockAlert {
   @@map("stock_alerts")
 }
 
+model Notification {
+  id            String    @id @default(cuid())
+  userId        String    @map("user_id")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String
+  title         String
+  message       String
+  operationPath String?   @map("operation_path")
+  httpStatus    Int?      @map("http_status")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  readAt        DateTime? @map("read_at")
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
 // ----------------------------------------------------
 // 8. USUARIOS, ROLES Y PERMISOS (RBAC GRANULAR)
 // ----------------------------------------------------
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique
-  pinHash      String        @map("pin_hash")
-  passwordHash String?       @map("password_hash")
-  roleId       String        @map("role_id")
-  role         Role          @relation(fields: [roleId], references: [id])
-  status       String        @default("ACTIVE")
-  createdAt    DateTime      @default(now()) @map("created_at")
-  sessions     UserSession[]
+  id                String             @id @default(cuid())
+  name              String
+  email             String             @unique
+  pinHash           String             @map("pin_hash")
+  passwordHash      String?            @map("password_hash")
+  roleId            String             @map("role_id")
+  role              Role               @relation(fields: [roleId], references: [id])
+  status            String             @default("ACTIVE")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  sessions          UserSession[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@map("users")
 }

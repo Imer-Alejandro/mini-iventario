@@ -5,6 +5,7 @@ import { checkCustomerCredit, registerCustomerPayment, getCustomerAging } from "
 import { recordInventoryMovement, recordMerma, getStockAlerts } from "../inventory.service";
 import { recordSupplierLedgerMovement } from "../supplier.service";
 import { DELETE as archiveLocation, POST as createLocation, PUT as updateLocation } from "@/app/api/inventory/locations/route";
+import { classifyOperationResult, classifyStockTransition } from "../notifications.service";
 import Decimal from "decimal.js";
 
 async function runDomainServiceTests() {
@@ -27,6 +28,66 @@ async function runDomainServiceTests() {
 
   // Limpiar el estado antes de empezar
   store.reset();
+
+  let entryWithoutLocationRejected = false;
+  try {
+    await recordInventoryMovement({
+      productId: "prod-res-01",
+      type: "ENTRADA",
+      quantity: "1.000",
+      userId: "user-cajero-1",
+    });
+  } catch (error) {
+    entryWithoutLocationRejected =
+      error instanceof Error && error.message.includes("requiere una ubicación de destino");
+  }
+  assert(
+    "Una entrada de inventario exige ubicación de destino",
+    entryWithoutLocationRejected && store.getInventoryMovements().length === 0,
+  );
+
+  assert("Los resultados exitosos se distinguen de los rechazos válidos", classifyOperationResult(201) === "OPERATION_SUCCESS");
+  assert("Los errores HTTP 4xx se clasifican como validaciones de negocio", classifyOperationResult(409) === "OPERATION_VALIDATION_ERROR");
+  assert("Los errores HTTP 5xx se clasifican como fallas técnicas", classifyOperationResult(500) === "OPERATION_SYSTEM_ERROR");
+  assert("La falta de respuesta se clasifica como operación no confirmada", classifyOperationResult(0) === "OPERATION_UNCONFIRMED");
+  const stockTransition = {
+    productId: "product-test",
+    productName: "Producto de prueba",
+    productCode: "TEST-001",
+    unit: "kg",
+    minStock: "5.000",
+    previousStock: "6.000",
+    currentStock: "5.000",
+  };
+  assert("Se alerta al cruzar el stock mínimo", classifyStockTransition(stockTransition) === "STOCK_MINIMUM");
+  assert(
+    "No se repite la alerta mientras el stock sigue bajo",
+    classifyStockTransition({ ...stockTransition, previousStock: "5.000", currentStock: "4.000" }) === null,
+  );
+  assert(
+    "Se alerta nuevamente cuando el stock se recupera",
+    classifyStockTransition({ ...stockTransition, previousStock: "5.000", currentStock: "6.000" }) === "STOCK_RECOVERED",
+  );
+  assert(
+    "Un producto nuevo sin existencias genera alerta si tiene un mínimo positivo",
+    classifyStockTransition({ ...stockTransition, previousStock: null, currentStock: "0.000" }) === "STOCK_MINIMUM",
+  );
+  assert(
+    "Aumentar el mínimo puede generar una alerta",
+    classifyStockTransition({ ...stockTransition, previousMinStock: "5.000", minStock: "7.000", previousStock: "6.000", currentStock: "6.000" }) === "STOCK_MINIMUM",
+  );
+  assert(
+    "Reducir el mínimo puede recuperar el estado del producto",
+    classifyStockTransition({ ...stockTransition, previousMinStock: "7.000", minStock: "5.000", previousStock: "6.000", currentStock: "6.000" }) === "STOCK_RECOVERED",
+  );
+  assert(
+    "Un mínimo cero no genera alertas al agotarse el producto",
+    classifyStockTransition({ ...stockTransition, minStock: "0.000", previousMinStock: "0.000", previousStock: "1.000", currentStock: "0.000" }) === null,
+  );
+  assert(
+    "Definir un mínimo positivo alerta si el stock existente ya está debajo",
+    classifyStockTransition({ ...stockTransition, minStock: "5.000", previousMinStock: "0.000", previousStock: "0.000", currentStock: "0.000" }) === "STOCK_MINIMUM",
+  );
 
   // -------------------------------------------------------------
   // TEST 1: Caja y Arqueo Diario

@@ -12,6 +12,11 @@ import { recordCustomerLedgerMovement, checkCustomerCredit } from "./credit.serv
 import { recordInventoryMovement } from "./inventory.service";
 import { prisma } from "@/lib/db";
 import { checkCreditAvailability } from "@/lib/money";
+import {
+  queueStockTransitionNotification,
+  sendStockTransitionPushes,
+  type QueuedStockNotification,
+} from "./notifications.service";
 
 export interface SaleItemInput {
   productId: string;
@@ -72,8 +77,9 @@ function mapPersistedSale(
 async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> {
   if (!params.lines?.length) throw new Error("La venta debe contener al menos un producto");
 
+  const queuedNotifications: QueuedStockNotification[] = [];
   try {
-    return await prisma.$transaction(async (tx) => {
+    const saleResult = await prisma.$transaction(async (tx) => {
       if (params.clientOpId) {
         const existing = await tx.sale.findUnique({
           where: { clientOpId: params.clientOpId },
@@ -183,6 +189,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
 
       for (const item of items) {
         const quantity = new Decimal(item.quantity);
+        const productBefore = await tx.product.findUniqueOrThrow({ where: { id: item.product.id } });
         const productStockUpdate = await tx.product.updateMany({
           where: { id: item.product.id, currentStock: { gte: quantity } },
           data: { currentStock: { decrement: quantity } },
@@ -190,6 +197,15 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         if (productStockUpdate.count === 0) {
           throw new Error(`Stock insuficiente para ${item.product.name}`);
         }
+        queuedNotifications.push(...await queueStockTransitionNotification(tx, {
+          productId: productBefore.id,
+          productName: productBefore.name,
+          productCode: productBefore.code,
+          unit: productBefore.unit,
+          minStock: productBefore.minStock.toString(),
+          previousStock: productBefore.currentStock.toString(),
+          currentStock: new Decimal(productBefore.currentStock.toString()).minus(quantity).toFixed(3),
+        }));
 
         const locationId = item.locationId || DEFAULT_SALES_LOCATION_ID;
         const locationStockUpdate = await tx.stockByLocation.updateMany({
@@ -273,6 +289,8 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
 
       return mapPersistedSale(savedSale, customer?.name);
     });
+    await sendStockTransitionPushes(queuedNotifications);
+    return saleResult;
   } catch (error) {
     if (params.clientOpId && error instanceof Error && "code" in error && error.code === "P2002") {
       const existing = await prisma.sale.findUnique({
@@ -482,7 +500,8 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
  */
 export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
   if (process.env.NODE_ENV !== "test") {
-    return prisma.$transaction(async (tx) => {
+    const queuedNotifications: QueuedStockNotification[] = [];
+    const saleResult = await prisma.$transaction(async (tx) => {
       const sale = await tx.sale.findUnique({
         where: { id: params.saleId },
         include: { lines: true, customer: true },
@@ -494,10 +513,20 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
       for (const line of sale.lines) {
         const product = await tx.product.findUniqueOrThrow({ where: { id: line.productId } });
         const quantity = new Decimal(line.quantity.toString());
+        const newStock = new Decimal(product.currentStock.toString()).plus(quantity);
         await tx.product.update({
           where: { id: product.id },
-          data: { currentStock: new Decimal(product.currentStock.toString()).plus(quantity).toFixed(3) },
+          data: { currentStock: newStock.toFixed(3) },
         });
+        queuedNotifications.push(...await queueStockTransitionNotification(tx, {
+          productId: product.id,
+          productName: product.name,
+          productCode: product.code,
+          unit: product.unit,
+          minStock: product.minStock.toString(),
+          previousStock: product.currentStock.toString(),
+          currentStock: newStock.toFixed(3),
+        }));
         const stock = await tx.stockByLocation.findUnique({
           where: { productId_locationId: { productId: product.id, locationId: DEFAULT_SALES_LOCATION_ID } },
         });
@@ -574,6 +603,8 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
       });
       return mapPersistedSale(updated, sale.customer?.name);
     });
+    await sendStockTransitionPushes(queuedNotifications);
+    return saleResult;
   }
 
   const sale = store.getSaleById(params.saleId);

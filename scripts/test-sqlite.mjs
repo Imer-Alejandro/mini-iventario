@@ -37,6 +37,10 @@ try {
   run(["scripts/db-setup.mjs", "--production"], env);
   if (!existsSync(databasePath)) throw new Error("La preparación de producción no creó la base en la ruta local esperada.");
   run(["--import", "tsx", "scripts/sqlite-persistence-check.ts", "write"], env);
+  run(
+    ["--import", "tsx", "scripts/sqlite-persistence-check.ts", "products"],
+    { ...env, NODE_ENV: "test", TEST_AUTH_TOKEN: operationId },
+  );
   run(["--import", "tsx", "scripts/sqlite-persistence-check.ts", "verify"], env);
 
   run(["scripts/backup-database.mjs"], env);

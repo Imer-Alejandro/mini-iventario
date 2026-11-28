@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "@/app/components/Navbar";
+import { NotificationCenter } from "@/app/components/NotificationCenter";
 
 interface SessionUser {
   id: string;
@@ -89,6 +90,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative z-10 flex min-h-screen flex-col">
       <Navbar user={user} />
+      <NotificationCenter
+        userId={user.id}
+        canReceiveStockPush={user.permissions.includes("INVENTARIO.LEER")}
+      />
       <main className="min-h-screen flex-1 lg:pl-64">{children}</main>
     </div>
   );

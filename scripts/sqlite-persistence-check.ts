@@ -6,9 +6,98 @@ import { recordCashMovement } from "../server/services/cash.service";
 import { registerCustomerPayment } from "../server/services/credit.service";
 import { recordInventoryMovement } from "../server/services/inventory.service";
 import { createSale } from "../server/services/sales.service";
+import { POST as createCategory } from "../app/api/categories/route";
+import { POST as createProduct } from "../app/api/products/route";
 
-const operationId = process.env.SQLITE_TEST_RUN_ID;
+const operationId = process.env.SQLITE_TEST_RUN_ID || "";
 if (!operationId) throw new Error("SQLITE_TEST_RUN_ID es obligatorio.");
+
+async function verifyProductCreationStock() {
+  const testAuthToken = process.env.TEST_AUTH_TOKEN;
+  if (!testAuthToken) throw new Error("TEST_AUTH_TOKEN es obligatorio para validar la API.");
+
+  const postCategory = (name: string) => createCategory(new Request("http://localhost/api/categories", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-test-auth": testAuthToken,
+    },
+    body: JSON.stringify({ name }),
+  }));
+  const categoryName = `Categoría de prueba ${operationId.slice(0, 8)}`;
+  const categoryResponse = await postCategory(categoryName);
+  const createdCategory = await categoryResponse.json() as { id: string; name: string; error?: string };
+  assert.equal(categoryResponse.status, 201, createdCategory.error);
+  assert.equal(createdCategory.name, categoryName);
+  const duplicateCategoryResponse = await postCategory(categoryName.toLowerCase());
+  assert.equal(duplicateCategoryResponse.status, 409);
+  assert.equal((await postCategory("   ")).status, 400);
+
+  const postProduct = (data: Record<string, unknown>) => createProduct(new Request("http://localhost/api/products", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-test-auth": testAuthToken,
+    },
+    body: JSON.stringify(data),
+  }));
+  const productData = {
+    name: "Producto de prueba con stock inicial",
+    unit: "kg",
+    allowsDecimals: true,
+    price: "12.0000",
+    cost: "6.0000",
+    minStock: "0.000",
+    targetStock: "0.000",
+    categoryId: null,
+  };
+
+  const stockedResponse = await postProduct({
+    ...productData,
+    code: `TEST-INIT-${operationId.slice(0, 8).toUpperCase()}`,
+    categoryId: createdCategory.id,
+    initialStock: "2.500",
+    initialLocationId: "loc-003",
+  });
+  const stockedProduct = await stockedResponse.json() as { id: string; currentStock: string; error?: string };
+  assert.equal(stockedResponse.status, 201, stockedProduct.error);
+  assert.equal(stockedProduct.currentStock, "2.500");
+  assert.equal(
+    (await prisma.product.findUniqueOrThrow({ where: { id: stockedProduct.id } })).categoryId,
+    createdCategory.id,
+  );
+  const stockAtLocation = await prisma.stockByLocation.findUniqueOrThrow({
+    where: { productId_locationId: { productId: stockedProduct.id, locationId: "loc-003" } },
+  });
+  assert.equal(stockAtLocation.quantity.toFixed(3), "2.500");
+  const openingMovement = await prisma.inventoryMovement.findFirstOrThrow({
+    where: { productId: stockedProduct.id, type: "ENTRADA" },
+  });
+  assert.equal(openingMovement.quantity.toFixed(3), "2.500");
+  assert.equal(openingMovement.toLocationId, "loc-003");
+
+  const zeroStockResponse = await postProduct({
+    ...productData,
+    code: `TEST-ZERO-${operationId.slice(0, 8).toUpperCase()}`,
+    initialStock: "0",
+  });
+  const zeroStockProduct = await zeroStockResponse.json() as { id: string; currentStock: string; error?: string };
+  assert.equal(zeroStockResponse.status, 201, zeroStockProduct.error);
+  assert.equal(zeroStockProduct.currentStock, "0.000");
+  assert.equal(await prisma.stockByLocation.count({ where: { productId: zeroStockProduct.id } }), 0);
+  assert.equal(await prisma.inventoryMovement.count({ where: { productId: zeroStockProduct.id } }), 0);
+
+  const missingLocationResponse = await postProduct({
+    ...productData,
+    code: `TEST-NOLOC-${operationId.slice(0, 8).toUpperCase()}`,
+    initialStock: "1.000",
+  });
+  assert.equal(missingLocationResponse.status, 400);
+  assert.equal(
+    await prisma.product.count({ where: { code: `TEST-NOLOC-${operationId.slice(0, 8).toUpperCase()}` } }),
+    0,
+  );
+}
 
 async function writeOperations() {
   await prisma.stockByLocation.deleteMany({ where: { productId: "prod-res-02" } });
@@ -184,10 +273,12 @@ async function main() {
       await writeOperations();
     } else if (process.argv[2] === "verify") {
       await verifyPersistedOperations();
+    } else if (process.argv[2] === "products") {
+      await verifyProductCreationStock();
     } else if (process.argv[2] === "path") {
       await verifyConfiguredDataPath();
     } else {
-      throw new Error("La fase debe ser write, verify o path.");
+      throw new Error("La fase debe ser write, verify, products o path.");
     }
     console.log(`SQLite persistence ${process.argv[2]}: OK`);
   } finally {

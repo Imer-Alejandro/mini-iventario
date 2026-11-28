@@ -68,9 +68,18 @@ export default function InventarioPage() {
   const [alerts, setAlerts] = useState<StockAlert[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLocationId, setSelectedLocationId] = useState("ALL");
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("ALL");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [productError, setProductError] = useState<string | null>(null);
+  const [isCategoryFormOpen, setIsCategoryFormOpen] = useState(false);
+  const [categoryDraft, setCategoryDraft] = useState("");
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [isInlineLocationFormOpen, setIsInlineLocationFormOpen] = useState(false);
+  const [inlineLocationDraft, setInlineLocationDraft] = useState("");
+  const [inlineLocationError, setInlineLocationError] = useState<string | null>(null);
+  const [isSavingInlineLocation, setIsSavingInlineLocation] = useState(false);
   const [inventoryError, setInventoryError] = useState<string | null>(null);
   const [archiveProduct, setArchiveProduct] = useState<Product | null>(null);
   const [isArchivingProduct, setIsArchivingProduct] = useState(false);
@@ -86,11 +95,14 @@ export default function InventarioPage() {
     cost: "",
     minStock: "0",
     targetStock: "0",
+    initialStock: "0",
+    initialLocationId: "",
     autoPurchaseOrder: false,
     iconId: DEFAULT_MEAT_ICON_ID,
   });
 
   // Modales
+  const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
   const [isMermaModalOpen, setIsMermaModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferPicker, setTransferPicker] = useState<"product" | "origin" | "destination" | null>(null);
@@ -105,6 +117,13 @@ export default function InventarioPage() {
   const [isSavingLocation, setIsSavingLocation] = useState(false);
   const [iconAssignProduct, setIconAssignProduct] = useState<Product | null>(null);
   const [isSavingIcon, setIsSavingIcon] = useState(false);
+
+  // Form states para entradas de inventario
+  const [entryProduct, setEntryProduct] = useState("");
+  const [entryLocation, setEntryLocation] = useState("");
+  const [entryQty, setEntryQty] = useState("");
+  const [entryUnitCost, setEntryUnitCost] = useState("");
+  const [entryReason, setEntryReason] = useState("Entrada de mercancía");
 
   // Form states para Merma
   const [mermaProduct, setMermaProduct] = useState("");
@@ -160,6 +179,12 @@ export default function InventarioPage() {
   const openProductForm = (product?: Product) => {
     setEditingProduct(product || null);
     setProductError(null);
+    setIsCategoryFormOpen(false);
+    setCategoryDraft("");
+    setCategoryError(null);
+    setIsInlineLocationFormOpen(false);
+    setInlineLocationDraft("");
+    setInlineLocationError(null);
     setProductForm({
       code: product?.code || "",
       name: product?.name || "",
@@ -170,10 +195,47 @@ export default function InventarioPage() {
       cost: product?.cost || "",
       minStock: product?.minStock || "0",
       targetStock: product?.targetStock || "0",
+      initialStock: "0",
+      initialLocationId: locations.find((location) => location.status === "ACTIVE")?.id || "",
       autoPurchaseOrder: product?.autoPurchaseOrder ?? false,
       iconId: product?.iconId || DEFAULT_MEAT_ICON_ID,
     });
     setIsProductModalOpen(true);
+  };
+
+  const handleSaveCategory = async () => {
+    const name = categoryDraft.trim();
+    if (!name) {
+      setCategoryError("El nombre de la categoría es obligatorio.");
+      return;
+    }
+
+    try {
+      setIsSavingCategory(true);
+      setCategoryError(null);
+      const response = await fetch("/api/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const result: { id?: unknown; name?: unknown; error?: unknown } = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "No se pudo crear la categoría.");
+      }
+      if (typeof result.id !== "string" || typeof result.name !== "string") {
+        throw new Error("La respuesta del servidor no contiene una categoría válida.");
+      }
+
+      const category = { id: result.id, name: result.name };
+      setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name, "es")));
+      setProductForm((current) => ({ ...current, categoryId: category.id }));
+      setCategoryDraft("");
+      setIsCategoryFormOpen(false);
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : "No se pudo crear la categoría.");
+    } finally {
+      setIsSavingCategory(false);
+    }
   };
 
   const handleSaveProduct = async () => {
@@ -186,6 +248,15 @@ export default function InventarioPage() {
       setProductError("Indica un precio de venta válido y un costo igual o mayor que cero.");
       return;
     }
+    const initialStock = Number(productForm.initialStock || "0");
+    if (!editingProduct && (!Number.isFinite(initialStock) || initialStock < 0)) {
+      setProductError("El stock inicial debe ser cero o una cantidad positiva.");
+      return;
+    }
+    if (!editingProduct && initialStock > 0 && !productForm.initialLocationId) {
+      setProductError("Agrega una ubicación antes de asignar el stock inicial.");
+      return;
+    }
 
     try {
       setIsSavingProduct(true);
@@ -195,7 +266,6 @@ export default function InventarioPage() {
         body: JSON.stringify({
           ...productForm,
           id: editingProduct?.id,
-          initialStock: "0",
         }),
       });
       const result = await response.json();
@@ -272,6 +342,59 @@ export default function InventarioPage() {
   const requestProductArchive = (product: Product) => {
     setArchiveProductError(null);
     setArchiveProduct(product);
+  };
+
+  const openEntryModal = () => {
+    setEntryProduct("");
+    setEntryLocation(locations.find((location) => location.status === "ACTIVE")?.id || "");
+    setEntryQty("");
+    setEntryUnitCost("");
+    setEntryReason("Entrada de mercancía");
+    setActionError(null);
+    setIsEntryModalOpen(true);
+  };
+
+  const handleSaveEntry = async () => {
+    try {
+      setIsSubmitting(true);
+      setActionError(null);
+      if (!entryProduct) {
+        setActionError("Seleccione el producto que ingresó.");
+        return;
+      }
+      if (!entryLocation) {
+        setActionError("Seleccione la ubicación donde se recibirá el producto.");
+        return;
+      }
+      if (!entryQty || !Number.isFinite(Number(entryQty)) || Number(entryQty) <= 0) {
+        setActionError("La cantidad debe ser mayor a cero.");
+        return;
+      }
+
+      const response = await fetch("/api/inventory/movements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "ENTRADA",
+          productId: entryProduct,
+          toLocationId: entryLocation,
+          quantity: entryQty,
+          unitCost: entryUnitCost || undefined,
+          reason: entryReason.trim() || undefined,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "No se pudo registrar la entrada.");
+
+      setIsEntryModalOpen(false);
+      setEntryQty("");
+      setEntryUnitCost("");
+      await fetchInventory();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "No se pudo registrar la entrada.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Registrar Merma
@@ -371,11 +494,18 @@ export default function InventarioPage() {
     }
   };
 
-  const filteredProducts = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.code.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      selectedCategoryFilter === "ALL" ||
+      (selectedCategoryFilter === "__UNCATEGORIZED__"
+        ? !product.categoryId
+        : product.categoryId === selectedCategoryFilter);
+    const query = searchQuery.toLowerCase();
+    return matchesCategory && (
+      product.name.toLowerCase().includes(query) ||
+      product.code.toLowerCase().includes(query)
+    );
+  });
 
   const stockByLocationMap = new Map(
     stockByLocation.map((stock) => [`${stock.productId}:${stock.locationId}`, stock.quantity]),
@@ -383,6 +513,7 @@ export default function InventarioPage() {
   const getLocationStock = (productId: string, locationId: string) =>
     stockByLocationMap.get(`${productId}:${locationId}`) || "0.000";
   const activeLocations = locations.filter((location) => location.status === "ACTIVE");
+  const activeProducts = products.filter((product) => product.status === "ACTIVE");
   const visibleProducts = filteredProducts.filter(
     (product) =>
       selectedLocationId === "ALL" ||
@@ -410,6 +541,48 @@ export default function InventarioPage() {
     setTransferPicker(picker);
   };
 
+  const createLocation = async (name: string): Promise<Location> => {
+    const response = await fetch("/api/inventory/locations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const result: { id?: unknown; name?: unknown; status?: unknown; error?: unknown } = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof result.error === "string" ? result.error : "No se pudo crear la ubicación.");
+    }
+    if (
+      typeof result.id !== "string" ||
+      typeof result.name !== "string" ||
+      (result.status !== "ACTIVE" && result.status !== "INACTIVE")
+    ) {
+      throw new Error("La respuesta del servidor no contiene una ubicación válida.");
+    }
+    return { id: result.id, name: result.name, status: result.status };
+  };
+
+  const handleCreateLocationInProductForm = async () => {
+    const name = inlineLocationDraft.trim();
+    if (!name) {
+      setInlineLocationError("El nombre de la ubicación es obligatorio.");
+      return;
+    }
+
+    try {
+      setIsSavingInlineLocation(true);
+      setInlineLocationError(null);
+      const location = await createLocation(name);
+      setLocations((current) => [...current, location].sort((a, b) => a.name.localeCompare(b.name, "es")));
+      setProductForm((current) => ({ ...current, initialLocationId: location.id }));
+      setInlineLocationDraft("");
+      setIsInlineLocationFormOpen(false);
+    } catch (error) {
+      setInlineLocationError(error instanceof Error ? error.message : "No se pudo crear la ubicación.");
+    } finally {
+      setIsSavingInlineLocation(false);
+    }
+  };
+
   const handleSaveLocation = async () => {
     const name = locationDraft.trim();
     if (!name) {
@@ -421,17 +594,17 @@ export default function InventarioPage() {
       setIsSavingLocation(true);
       setLocationError(null);
       const editingLocation = locations.find((location) => location.id === editingLocationId);
-      const response = await fetch("/api/inventory/locations", {
-        method: editingLocation ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          editingLocation
-            ? { id: editingLocation.id, name, status: editingLocation.status }
-            : { name },
-        ),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "No se pudo guardar la ubicación.");
+      if (editingLocation) {
+        const response = await fetch("/api/inventory/locations", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: editingLocation.id, name, status: editingLocation.status }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "No se pudo guardar la ubicación.");
+      } else {
+        await createLocation(name);
+      }
 
       setEditingLocationId(null);
       setLocationDraft("");
@@ -506,6 +679,14 @@ export default function InventarioPage() {
           >
             <Plus className="h-4 w-4" />
             Nuevo producto
+          </button>
+          <button
+            type="button"
+            onClick={openEntryModal}
+            className="px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-all flex items-center gap-1.5"
+          >
+            <Plus className="h-4 w-4" />
+            Registrar entrada
           </button>
           <button
             onClick={openTransferModal}
@@ -616,7 +797,7 @@ export default function InventarioPage() {
         </div>
       )}
 
-      {actionError && !isMermaModalOpen && !isTransferModalOpen && (
+      {actionError && !isEntryModalOpen && !isMermaModalOpen && !isTransferModalOpen && (
         <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
           {actionError}
         </p>
@@ -665,15 +846,29 @@ export default function InventarioPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Buscar en inventario..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500"
-            />
+          <div className="flex w-full max-w-2xl flex-wrap gap-2 sm:flex-nowrap">
+            <div className="relative min-w-48 flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Buscar en inventario..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <select
+              aria-label="Filtrar por categoría"
+              value={selectedCategoryFilter}
+              onChange={(event) => setSelectedCategoryFilter(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 sm:w-56"
+            >
+              <option value="ALL">Todas las categorías</option>
+              <option value="__UNCATEGORIZED__">Sin categoría</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </select>
           </div>
           <span className="text-xs text-slate-500 font-semibold">{visibleProducts.length} productos listados</span>
         </div>
@@ -803,12 +998,70 @@ export default function InventarioPage() {
                 Nombre del producto
                 <input value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} placeholder="Ej. Bistec de res" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
               </label>
-              <label className="space-y-1.5 text-xs font-semibold text-slate-600">
-                Categoría
-                <select value={productForm.categoryId} onChange={(event) => setProductForm({ ...productForm, categoryId: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500">
-                  {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </label>
+              <div className="space-y-1.5 text-xs font-semibold text-slate-600">
+                <label htmlFor="product-category">Categoría</label>
+                <div className="flex gap-2">
+                  <select id="product-category" value={productForm.categoryId} onChange={(event) => setProductForm({ ...productForm, categoryId: event.target.value })} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500">
+                    <option value="">Sin categoría</option>
+                    {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    aria-expanded={isCategoryFormOpen}
+                    aria-controls="create-category-form"
+                    onClick={() => {
+                      setIsCategoryFormOpen((isOpen) => !isOpen);
+                      setCategoryError(null);
+                    }}
+                    className="shrink-0 rounded-xl border border-emerald-200 px-3 text-xs font-bold text-emerald-800 transition hover:bg-emerald-50"
+                  >
+                    <span className="flex items-center gap-1"><Plus className="h-3.5 w-3.5" /> Crear</span>
+                  </button>
+                </div>
+                {isCategoryFormOpen && (
+                  <form
+                    id="create-category-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void handleSaveCategory();
+                    }}
+                    className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3"
+                  >
+                    <label htmlFor="new-category-name" className="block text-[11px] font-semibold text-slate-600">
+                      Nueva categoría
+                    </label>
+                    <input
+                      id="new-category-name"
+                      autoFocus
+                      maxLength={80}
+                      value={categoryDraft}
+                      onChange={(event) => setCategoryDraft(event.target.value)}
+                      placeholder="Ej. Cerdo"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                    />
+                    {categoryError && <p role="alert" className="text-[11px] font-medium text-rose-700">{categoryError}</p>}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCategoryFormOpen(false);
+                          setCategoryError(null);
+                        }}
+                        className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingCategory}
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                      >
+                        {isSavingCategory ? "Creando..." : "Crear categoría"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Unidad de venta
                 <select value={productForm.unit} onChange={(event) => setProductForm({ ...productForm, unit: event.target.value, allowsDecimals: event.target.value !== "unidad" })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500">
@@ -825,15 +1078,117 @@ export default function InventarioPage() {
                 Costo (RD$)
                 <input type="number" min="0" step="0.01" value={productForm.cost} onChange={(event) => setProductForm({ ...productForm, cost: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
               </label>
-              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5">
-                <span className="block text-xs font-semibold text-sky-900">Existencia actual total</span>
-                <span className="mt-1 block font-mono text-sm font-bold text-sky-950">
-                  {editingProduct?.currentStock ?? "0.000"} {productForm.unit}
-                </span>
-                <span className="mt-1 block text-[10px] text-sky-800">
-                  Se modifica con entradas, traslados o mermas; no editando el producto.
-                </span>
-              </div>
+              {editingProduct ? (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5">
+                  <span className="block text-xs font-semibold text-sky-900">Existencia actual total</span>
+                  <span className="mt-1 block font-mono text-sm font-bold text-sky-950">
+                    {editingProduct.currentStock} {productForm.unit}
+                  </span>
+                  <span className="mt-1 block text-[10px] text-sky-800">
+                    Se modifica con entradas, traslados o mermas; no editando el producto.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5">
+                  <label className="block space-y-1.5 text-xs font-semibold text-emerald-900">
+                    Existencia inicial (opcional)
+                    <input
+                      type="number"
+                      min="0"
+                      step={productForm.allowsDecimals ? "0.001" : "1"}
+                      value={productForm.initialStock}
+                      onChange={(event) => setProductForm({ ...productForm, initialStock: event.target.value })}
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                    />
+                  </label>
+                  <p className="text-[10px] leading-relaxed text-emerald-800">
+                    Déjala en 0 para ingresar existencias después desde Registrar entrada.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-600">
+                      {activeLocations.length === 0 ? "Todavía no hay ubicaciones." : "¿Necesitas otra ubicación?"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-expanded={isInlineLocationFormOpen}
+                      aria-controls="create-location-in-product-form"
+                      onClick={() => {
+                        setIsInlineLocationFormOpen((isOpen) => !isOpen);
+                        setInlineLocationError(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {isInlineLocationFormOpen ? "Cerrar" : "Crear ubicación"}
+                    </button>
+                  </div>
+                  {isInlineLocationFormOpen && (
+                    <form
+                      id="create-location-in-product-form"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void handleCreateLocationInProductForm();
+                      }}
+                      className="space-y-2 rounded-xl border border-emerald-100 bg-white/80 p-3"
+                    >
+                      <label htmlFor="new-location-name" className="block text-[11px] font-semibold text-slate-600">
+                        Nombre de la ubicación
+                      </label>
+                      <input
+                        id="new-location-name"
+                        autoFocus
+                        value={inlineLocationDraft}
+                        onChange={(event) => setInlineLocationDraft(event.target.value)}
+                        placeholder="Ej. Cámara fría"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                      />
+                      {inlineLocationError && (
+                        <p role="alert" className="text-[11px] font-medium text-rose-700">{inlineLocationError}</p>
+                      )}
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsInlineLocationFormOpen(false);
+                            setInlineLocationDraft("");
+                            setInlineLocationError(null);
+                          }}
+                          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingInlineLocation}
+                          className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                        >
+                          {isSavingInlineLocation ? "Creando..." : "Crear ubicación"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {Number(productForm.initialStock) > 0 && (
+                    <label className="block space-y-1.5 text-xs font-semibold text-emerald-900">
+                      Ubicación inicial
+                      <select
+                        value={productForm.initialLocationId}
+                        onChange={(event) => setProductForm({ ...productForm, initialLocationId: event.target.value })}
+                        className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                      >
+                        <option value="">Selecciona una ubicación...</option>
+                        {activeLocations.map((location) => (
+                          <option key={location.id} value={location.id}>{location.name}</option>
+                        ))}
+                      </select>
+                      {activeLocations.length === 0 && (
+                        <span className="block text-[10px] text-amber-800">
+                          Crea una ubicación aquí para poder asignar el stock inicial.
+                        </span>
+                      )}
+                    </label>
+                  )}
+                </div>
+              )}
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Stock mínimo
                 <input type="number" min="0" step="0.001" value={productForm.minStock} onChange={(event) => setProductForm({ ...productForm, minStock: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
@@ -1077,6 +1432,146 @@ export default function InventarioPage() {
           }}
           onConfirm={() => void handleArchiveLocation(archiveLocation)}
         />
+      )}
+
+      {isEntryModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm"
+          onClick={() => setIsEntryModalOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="entry-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-lg space-y-4 rounded-3xl border border-white/80 bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <header className="flex items-start justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">Inventario</span>
+                <h2 id="entry-modal-title" className="mt-1 text-lg font-black text-slate-900">Registrar entrada</h2>
+                <p className="mt-1 text-xs text-slate-500">Selecciona qué producto ingresó y dónde se almacenará.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEntryModalOpen(false)}
+                aria-label="Cerrar entrada"
+                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+
+            {actionError && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                {actionError}
+              </p>
+            )}
+
+            {activeProducts.length === 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                Crea primero un producto para poder registrar una entrada.
+              </p>
+            )}
+            {activeLocations.length === 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                Agrega primero una ubicación desde Gestionar ubicaciones.
+              </p>
+            )}
+
+            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+              Producto ingresado
+              <select
+                value={entryProduct}
+                onChange={(event) => setEntryProduct(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500"
+              >
+                <option value="">Seleccione un producto...</option>
+                {activeProducts.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.code} · {product.name} ({product.currentStock} {product.unit})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+              Ubicación de destino
+              <select
+                value={entryLocation}
+                onChange={(event) => setEntryLocation(event.target.value)}
+                disabled={activeLocations.length === 0}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500 disabled:opacity-60"
+              >
+                <option value="">Seleccione una ubicación...</option>
+                {activeLocations.map((location) => (
+                  <option key={location.id} value={location.id}>{location.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                Cantidad ({products.find((product) => product.id === entryProduct)?.unit || "unidad"})
+                <input
+                  type="number"
+                  min="0"
+                  step={products.find((product) => product.id === entryProduct)?.allowsDecimals === false ? "1" : "0.001"}
+                  value={entryQty}
+                  onChange={(event) => setEntryQty(event.target.value)}
+                  placeholder="Ej. 5.000"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500"
+                />
+              </label>
+              <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                Costo unitario (opcional)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  value={entryUnitCost}
+                  onChange={(event) => setEntryUnitCost(event.target.value)}
+                  placeholder="RD$"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-900 outline-none focus:border-emerald-500"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+              Motivo (opcional)
+              <input
+                type="text"
+                value={entryReason}
+                onChange={(event) => setEntryReason(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500"
+              />
+            </label>
+
+            <div className="flex gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setIsEntryModalOpen(false)}
+                className="flex-1 rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEntry}
+                disabled={
+                  isSubmitting ||
+                  !entryProduct ||
+                  !entryLocation ||
+                  activeProducts.length === 0 ||
+                  activeLocations.length === 0
+                }
+                className="flex-1 rounded-xl bg-emerald-700 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting ? "Guardando..." : "Confirmar entrada"}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
       {/* MODAL REGISTRAR MERMA */}

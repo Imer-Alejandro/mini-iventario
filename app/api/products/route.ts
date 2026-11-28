@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import Decimal from "decimal.js";
 import { prisma } from "@/lib/db";
+import { validateAndParseQty } from "@/lib/money";
 import { getStockAlerts } from "@/server/services/inventory.service";
 import { requirePermission } from "@/server/services/auth.service";
 import { DEFAULT_SALES_LOCATION_ID } from "@/server/services/data-store";
+import { queueStockTransitionNotification, sendStockTransitionPushes } from "@/server/services/notifications.service";
 
 export async function GET(request: Request) {
   const auth = await requirePermission(request, "INVENTARIO.LEER");
@@ -48,23 +50,86 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "El código del producto es obligatorio" }, { status: 400 });
     }
 
-    const newProd = await prisma.product.create({
-      data: {
-        code: body.code.trim().toUpperCase(),
-        name: body.name.trim(),
-        categoryId: body.categoryId || "cat-res",
-        unit: body.unit || "kg",
-        allowsDecimals: body.allowsDecimals !== false,
-        price: body.price || "0.0000",
-        cost: body.cost || "0.0000",
-        minStock: body.minStock || "10.000",
-        targetStock: body.targetStock || "30.000",
-        autoPurchaseOrder: Boolean(body.autoPurchaseOrder),
-        status: "ACTIVE",
-        currentStock: body.initialStock || "0.000",
-        iconId: body.iconId || "carne",
-      },
+    const allowsDecimals = body.allowsDecimals !== false;
+    const initialStockInput = body.initialStock == null || body.initialStock === ""
+      ? "0"
+      : String(body.initialStock);
+    const initialStock = validateAndParseQty(initialStockInput, allowsDecimals);
+    const initialLocationId = typeof body.initialLocationId === "string"
+      ? body.initialLocationId.trim()
+      : "";
+
+    const { product: newProd, queuedNotifications } = await prisma.$transaction(async (tx) => {
+      if (initialStock.greaterThan(0)) {
+        if (!initialLocationId) {
+          throw new Error("Selecciona una ubicación para asignar el stock inicial.");
+        }
+        const location = await tx.location.findUnique({ where: { id: initialLocationId } });
+        if (!location || location.status !== "ACTIVE") {
+          throw new Error("La ubicación seleccionada no existe o está inactiva.");
+        }
+      }
+
+      const product = await tx.product.create({
+        data: {
+          code: body.code.trim().toUpperCase(),
+          name: body.name.trim(),
+          categoryId: typeof body.categoryId === "string" && body.categoryId.trim()
+            ? body.categoryId.trim()
+            : null,
+          unit: body.unit || "kg",
+          allowsDecimals,
+          price: body.price || "0.0000",
+          cost: body.cost || "0.0000",
+          minStock: body.minStock || "10.000",
+          targetStock: body.targetStock || "30.000",
+          autoPurchaseOrder: Boolean(body.autoPurchaseOrder),
+          status: "ACTIVE",
+          currentStock: initialStock.toFixed(3),
+          iconId: body.iconId || "carne",
+        },
+      });
+
+      if (initialStock.greaterThan(0)) {
+        const quantity = initialStock.toFixed(3);
+        await tx.stockByLocation.create({
+          data: { productId: product.id, locationId: initialLocationId, quantity },
+        });
+        await tx.inventoryMovement.create({
+          data: {
+            productId: product.id,
+            toLocationId: initialLocationId,
+            type: "ENTRADA",
+            quantity,
+            unitCost: product.cost,
+            reason: "Stock inicial al crear el producto",
+            userId: auth.user.id,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            userId: auth.user.id,
+            action: "INVENTORY_MOVEMENT",
+            entity: "INVENTORY",
+            entityId: product.id,
+            afterState: { type: "ENTRADA", quantity, newTotal: quantity },
+          },
+        });
+      }
+
+      const queuedNotifications = await queueStockTransitionNotification(tx, {
+        productId: product.id,
+        productName: product.name,
+        productCode: product.code,
+        unit: product.unit,
+        minStock: product.minStock.toString(),
+        previousStock: null,
+        currentStock: product.currentStock.toString(),
+      });
+
+      return { product, queuedNotifications };
     });
+    await sendStockTransitionPushes(queuedNotifications);
 
     return NextResponse.json({
       ...newProd,
@@ -106,23 +171,40 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Ya existe un producto con ese código" }, { status: 400 });
     }
 
-    const updated = await prisma.product.update({
-      where: { id: product.id },
-      data: {
-        code,
-        name: body.name.trim(),
-        categoryId: body.categoryId ?? product.categoryId,
-        unit: body.unit || "kg",
-        allowsDecimals: body.allowsDecimals !== false,
-        price: String(body.price ?? product.price),
-        cost: String(body.cost ?? product.cost),
-        minStock: String(body.minStock ?? product.minStock),
-        targetStock: String(body.targetStock ?? product.targetStock),
-        autoPurchaseOrder: Boolean(body.autoPurchaseOrder),
-        iconId: body.iconId || "carne",
-        status: body.status ?? product.status,
-      },
+    const { updated, queuedNotifications } = await prisma.$transaction(async (tx) => {
+      const currentProduct = await tx.product.findUnique({ where: { id: product.id } });
+      if (!currentProduct) throw new Error("No se encontró el producto");
+
+      const updated = await tx.product.update({
+        where: { id: product.id },
+        data: {
+          code,
+          name: body.name.trim(),
+          categoryId: body.categoryId ?? currentProduct.categoryId,
+          unit: body.unit || "kg",
+          allowsDecimals: body.allowsDecimals !== false,
+          price: String(body.price ?? currentProduct.price),
+          cost: String(body.cost ?? currentProduct.cost),
+          minStock: String(body.minStock ?? currentProduct.minStock),
+          targetStock: String(body.targetStock ?? currentProduct.targetStock),
+          autoPurchaseOrder: Boolean(body.autoPurchaseOrder),
+          iconId: body.iconId || "carne",
+          status: body.status ?? currentProduct.status,
+        },
+      });
+      const queuedNotifications = await queueStockTransitionNotification(tx, {
+        productId: updated.id,
+        productName: updated.name,
+        productCode: updated.code,
+        unit: updated.unit,
+        minStock: updated.minStock.toString(),
+        previousMinStock: currentProduct.minStock.toString(),
+        previousStock: updated.currentStock.toString(),
+        currentStock: updated.currentStock.toString(),
+      });
+      return { updated, queuedNotifications };
     });
+    await sendStockTransitionPushes(queuedNotifications);
 
     return NextResponse.json({
       ...updated,

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeImage, Notification, Tray } from "electron";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -12,6 +12,9 @@ if (!hasSingleInstanceLock) {
 } else {
   let mainWindow;
   let applicationUrl;
+  let tray;
+  let isQuitRequested = false;
+  let backgroundNoticeShown = false;
 
   app.setName("Mini Inventario");
   const configuredDataDirectory = process.env.MINI_INVENTARIO_DATA_DIR;
@@ -23,11 +26,20 @@ if (!hasSingleInstanceLock) {
   app.on("second-instance", () => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
     mainWindow.focus();
   });
 
   app.whenReady().then(startApplication);
-  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    isQuitRequested = true;
+  });
+  app.on("activate", () => {
+    if (mainWindow) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
 
   async function startApplication() {
     try {
@@ -43,7 +55,7 @@ if (!hasSingleInstanceLock) {
         DATABASE_URL: `file:${databasePath}`,
       };
 
-      await initializeDatabase(serverRoot, runtimeEnv);
+      await initializeDatabase(serverRoot, runtimeEnv, !fs.existsSync(databasePath));
 
       const port = await getAvailablePort();
       process.env.NODE_ENV = "production";
@@ -76,7 +88,7 @@ if (!hasSingleInstanceLock) {
       : path.join(electronDirectory, "..", ".next", "standalone");
   }
 
-  function initializeDatabase(serverRoot, runtimeEnv) {
+  function initializeDatabase(serverRoot, runtimeEnv, seedInitialData) {
     const schemaPath = path.join(serverRoot, "prisma", "schema.prisma");
     const prismaCli = path.join(serverRoot, "node_modules", "prisma", "build", "index.js");
     const tsxCli = path.join(serverRoot, "node_modules", "tsx", "dist", "cli.mjs");
@@ -89,6 +101,10 @@ if (!hasSingleInstanceLock) {
       runtimeEnv,
     )
       .then(() => {
+        if (!seedInitialData) {
+          console.info("Se conserva la base local existente sin volver a sembrar datos.");
+          return;
+        }
         console.info("Sembrando datos iniciales locales.");
         return runNodeScript(tsxCli, ["prisma/seed.ts"], serverRoot, runtimeEnv);
       })
@@ -204,7 +220,21 @@ if (!hasSingleInstanceLock) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        backgroundThrottling: false,
       },
+    });
+
+    mainWindow.on("close", (event) => {
+      if (isQuitRequested) return;
+      event.preventDefault();
+      mainWindow.hide();
+      if (!backgroundNoticeShown && Notification.isSupported()) {
+        new Notification({
+          title: "Mini Inventario sigue activo",
+          body: "La ventana se ocultó; el monitoreo continúa. Usa el menú de la bandeja para salir.",
+        }).show();
+        backgroundNoticeShown = true;
+      }
     });
 
     mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -213,5 +243,40 @@ if (!hasSingleInstanceLock) {
     });
 
     await mainWindow.loadURL(applicationUrl);
+    createTray();
+  }
+
+  function createTray() {
+    const iconPath = app.isPackaged
+      ? path.join(process.resourcesPath, "tray-icon.ico")
+      : path.join(electronDirectory, "..", "public", "iconoEscritorio.ico");
+    const icon = nativeImage.createFromPath(iconPath);
+    if (icon.isEmpty()) throw new Error(`No se pudo cargar el icono de la bandeja: ${iconPath}`);
+
+    tray = new Tray(icon);
+    tray.setToolTip("Mini Inventario — monitoreo activo");
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {
+        label: "Abrir Mini Inventario",
+        click: () => {
+          if (!mainWindow) return;
+          mainWindow.show();
+          mainWindow.focus();
+        },
+      },
+      { type: "separator" },
+      {
+        label: "Salir de Mini Inventario",
+        click: () => {
+          isQuitRequested = true;
+          app.quit();
+        },
+      },
+    ]));
+    tray.on("double-click", () => {
+      if (!mainWindow) return;
+      mainWindow.show();
+      mainWindow.focus();
+    });
   }
 }

@@ -23,7 +23,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 ## SQLite y copias de seguridad
 
 - En desarrollo, `DATABASE_URL="file:./dev.db"` usa `prisma/dev.db`.
-- Para preparar una instalación nueva, ejecuta `npm run db:setup` en desarrollo o `npm run db:setup:production` en el equipo del cliente antes de iniciar la aplicación. La semilla solo se aplica si la base no contiene categorías.
+- Para preparar una instalación nueva, ejecuta `npm run db:setup` en desarrollo o `npm run db:setup:production` en el equipo del cliente antes de iniciar la aplicación. La app de escritorio solo aplica datos de ejemplo cuando crea su base por primera vez; las bases existentes se conservan sin volver a sembrar. Los comandos `db:setup` aplican la semilla solo si la base no contiene categorías.
 - En producción, Windows guarda la base fuera del repositorio en `%ProgramData%\MiniInventario`. En macOS y Linux usa la carpeta de datos local del usuario. `MINI_INVENTARIO_DATA_DIR` permite definir otra ruta.
 - Las copias se crean de forma consistente con SQLite en la carpeta `backups` junto a la base; se conservan 30 días por defecto. `MINI_INVENTARIO_BACKUP_RETENTION_DAYS` permite cambiar el plazo.
 - Ejecuta `npm run db:backup` para una copia manual. En Windows, `npm run db:backup:install` registra la tarea diaria a las 02:00 para el usuario actual.
@@ -34,7 +34,15 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 - En una instalación sin usuarios, abre la aplicación y crea la primera cuenta administradora desde la pantalla de configuración. Solo es posible completar este paso una vez.
 - El administrador puede crear usuarios, asignarles roles y definir permisos desde **Usuarios y roles**. Las contraseñas deben tener al menos 12 caracteres.
 - Las sesiones duran 12 horas y se almacenan en una cookie `HttpOnly`; las operaciones también verifican permisos en el servidor.
+- Al registrar un producto, puedes crear una categoría desde su selector y una ubicación desde el bloque de existencia inicial. La categoría queda disponible en su filtro y la ubicación nueva queda seleccionada para asignar el stock.
 - Para instalaciones ya existentes, ejecuta `npm run db:setup` antes de iniciar la aplicación. Además de aplicar migraciones pendientes, el ajuste de inventario asigna al mostrador únicamente los productos con stock total y sin ninguna existencia registrada por ubicación; registra esa asignación como movimiento de apertura. Haz una copia de seguridad antes de actualizar.
+
+## Notificaciones y monitoreo
+
+- El centro de notificaciones reúne los resultados de operaciones. Las respuestas HTTP 4xx se muestran como validaciones o reglas de negocio; las 5xx se identifican como errores técnicos. Los resultados de operaciones se mantienen dentro de la app.
+- Las alertas de stock se generan al quedar por debajo del mínimo y al recuperarse, incluso al crear un producto o cambiar su mínimo, y se dirigen a usuarios activos con permiso **Ver inventario**. Activa las notificaciones del sistema desde el centro; el navegador debe soportar Web Push y tener permiso para mostrar avisos.
+- Para Web Push, configura `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` en el entorno del servidor. Genera el par con `npx web-push generate-vapid-keys`; no compartas ni incluyas la clave privada en el repositorio. La app web debe servirse desde HTTPS (localhost está permitido para desarrollo).
+- Si Web Push no está disponible, el centro ofrece avisos locales alternativos; solo se entregan mientras la app permanezca ejecutándose. En escritorio, cerrar la ventana la oculta en la bandeja y mantiene activo el monitoreo; usa **Salir de Mini Inventario** para detenerlo.
 
 ## Learn More
 

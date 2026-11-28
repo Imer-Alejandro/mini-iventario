@@ -4,6 +4,11 @@ import { validateAndParseQty } from "@/lib/money";
 import { recordAudit } from "./audit.service";
 import { prisma } from "@/lib/db";
 import { Prisma, type InventoryMovement } from "@prisma/client";
+import {
+  queueStockTransitionNotification,
+  sendStockTransitionPushes,
+  type QueuedStockNotification,
+} from "./notifications.service";
 
 export interface RecordMovementParams {
   productId: string;
@@ -64,8 +69,9 @@ async function recordPersistedInventoryMovement(
     authorizedBy: movement.authorizedBy ?? undefined,
   });
 
+  const queuedNotifications: QueuedStockNotification[] = [];
   try {
-    return await prisma.$transaction(async (tx) => {
+    const movementResult = await prisma.$transaction(async (tx) => {
     if (params.clientOpId) {
       const existing = await tx.inventoryMovement.findUnique({
         where: { clientOpId: params.clientOpId },
@@ -84,8 +90,15 @@ async function recordPersistedInventoryMovement(
       throw new Error("La cantidad del movimiento debe ser un valor positivo mayor a cero");
     }
 
-    if (params.type === "TRASLADO") {
-      for (const locationId of [params.fromLocationId, params.toLocationId]) {
+    if (params.type === "ENTRADA" && !params.toLocationId) {
+      throw new Error("Una entrada de inventario requiere una ubicación de destino.");
+    }
+
+    if (params.type === "TRASLADO" || params.type === "ENTRADA") {
+      const locationIds = params.type === "TRASLADO"
+        ? [params.fromLocationId, params.toLocationId]
+        : [params.toLocationId];
+      for (const locationId of locationIds) {
         if (!locationId) continue;
         const location = await tx.location.findUnique({ where: { id: locationId } });
         if (!location) throw new Error(`Ubicación no encontrada: ${locationId}`);
@@ -179,6 +192,15 @@ async function recordPersistedInventoryMovement(
       where: { id: product.id },
       data: { currentStock: newTotal.toFixed(3) },
     });
+    queuedNotifications.push(...await queueStockTransitionNotification(tx, {
+      productId: product.id,
+      productName: product.name,
+      productCode: product.code,
+      unit: product.unit,
+      minStock: product.minStock.toString(),
+      previousStock: currentTotal.toFixed(3),
+      currentStock: newTotal.toFixed(3),
+    }));
 
     const movement = await tx.inventoryMovement.create({
       data: {
@@ -211,6 +233,8 @@ async function recordPersistedInventoryMovement(
 
     return mapMovement(movement);
     });
+    await sendStockTransitionPushes(queuedNotifications);
+    return movementResult;
   } catch (error) {
     if (params.clientOpId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const existing = await prisma.inventoryMovement.findUnique({
@@ -236,8 +260,15 @@ export async function recordInventoryMovement(params: RecordMovementParams): Pro
     throw new Error(`El producto ${product.name} está inactivo.`);
   }
 
-  if (params.type === "TRASLADO") {
-    for (const locationId of [params.fromLocationId, params.toLocationId]) {
+  if (params.type === "ENTRADA" && !params.toLocationId) {
+    throw new Error("Una entrada de inventario requiere una ubicación de destino.");
+  }
+
+  if (params.type === "TRASLADO" || params.type === "ENTRADA") {
+    const locationIds = params.type === "TRASLADO"
+      ? [params.fromLocationId, params.toLocationId]
+      : [params.toLocationId];
+    for (const locationId of locationIds) {
       if (!locationId) continue;
       const location = store.getLocationById(locationId);
       if (!location) {
