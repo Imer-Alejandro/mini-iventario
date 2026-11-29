@@ -462,14 +462,14 @@ export default function AuditoriaPage() {
                         </span>
                       </div>
 
-                      {summary && <p className="mt-1 text-xs font-medium text-slate-600">{summary}</p>}
+                      {summary && <p className="mt-1 break-words text-xs font-medium text-slate-600">{summary}</p>}
 
                       {details.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {details.map((detail) => (
-                            <span key={detail.key} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px]">
-                              <span className="font-semibold text-slate-500">{detail.label}:</span>
-                              <span className="break-all font-bold text-slate-800">{detail.value}</span>
+                            <span key={detail.key} className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                              <span className="shrink-0 font-semibold text-slate-500">{detail.label}:</span>
+                              <span className="min-w-0 break-all font-bold tabular-nums text-slate-800">{detail.value}</span>
                             </span>
                           ))}
                         </div>

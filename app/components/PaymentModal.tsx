@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Clock,
 } from "lucide-react";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 import { TactileNumpad } from "./TactileNumpad";
 import { calculateChange, formatCurrencyRD, checkCreditAvailability } from "@/lib/money";
 
@@ -143,7 +144,7 @@ export function PaymentModal({
     <div className="fixed inset-0 z-50 flex h-[100dvh] items-center justify-center p-3 sm:p-5 bg-[#0B192C]/40 backdrop-blur-md animate-in fade-in duration-200">
       <div className="glass-modal flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/90 shadow-2xl md:flex-row">
         {/* COLUMNA IZQUIERDA: RESUMEN DE TRANSACCIÓN (Estilo Bitepoint) */}
-        <div className="flex max-h-[38dvh] w-full shrink-0 flex-col justify-between overflow-y-auto border-b border-slate-200/70 bg-white/60 p-4 sm:p-5 md:max-h-none md:min-h-0 md:w-5/12 md:border-b-0 md:border-r">
+        <div className="flex max-h-[38dvh] w-full min-w-0 shrink-0 flex-col justify-between overflow-y-auto border-b border-slate-200/70 bg-white/60 p-4 sm:p-5 md:max-h-none md:min-h-0 md:w-5/12 md:border-b-0 md:border-r">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs uppercase font-extrabold tracking-wider text-slate-400">
@@ -176,9 +177,14 @@ export function PaymentModal({
               </div>
 
               {customer && (
-                <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500">Deuda actual:</span>
-                  <span className="font-mono font-bold text-amber-700">{formatCurrencyRD(customer.balance)}</span>
+                <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
+                  <span className="min-w-0 truncate text-slate-500">Deuda actual:</span>
+                  <AutoFitAmount
+                    value={formatCurrencyRD(customer.balance)}
+                    maxFontSize={11}
+                    minFontSize={9}
+                    className="min-w-0 max-w-[10rem] font-mono font-bold text-amber-700"
+                  />
                 </div>
               )}
             </div>
@@ -188,15 +194,21 @@ export function PaymentModal({
               {items.map((it, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100/80"
+                  className="flex min-w-0 items-center justify-between gap-2 py-1.5 text-xs border-b border-slate-100/80"
                 >
-                  <div className="flex-1 pr-2">
+                  <div className="min-w-0 flex-1 pr-2">
                     <span className="font-bold text-slate-800 block truncate">{it.name}</span>
-                    <span className="text-[11px] text-slate-500">
+                    <span
+                      className="block truncate text-[11px] tabular-nums text-slate-500"
+                      title={`${it.quantity} ${it.unit} × ${formatCurrencyRD(it.unitPrice)}`}
+                    >
                       {it.quantity} {it.unit} × {formatCurrencyRD(it.unitPrice)}
                     </span>
                   </div>
-                  <span className="font-mono font-bold text-slate-900">
+                  <span
+                    className="min-w-0 max-w-[7rem] truncate text-right font-mono font-bold tabular-nums text-slate-900"
+                    title={formatCurrencyRD(it.lineTotal)}
+                  >
                     {formatCurrencyRD(it.lineTotal)}
                   </span>
                 </div>
@@ -207,19 +219,29 @@ export function PaymentModal({
           {/* Desglose Financiero */}
           <div className="mt-4 pt-4 border-t border-slate-200/70">
             <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-slate-500">
-                <span>Subtotal ({items.length} artículos)</span>
-                <span className="font-mono font-semibold">{formatCurrencyRD(totalAmount)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>ITBIS (0% exento en carnes frescas)</span>
-                <span className="font-mono font-semibold">RD$ 0.00</span>
-              </div>
-              <div className="flex justify-between items-baseline pt-2.5 border-t border-slate-200/80">
-                <span className="text-sm font-black text-slate-900 uppercase tracking-tight">TOTAL A COBRAR</span>
-                <span className="text-2xl sm:text-3xl font-black font-mono text-[#0B192C] tracking-tight">
+              <div className="flex min-w-0 justify-between gap-2 text-slate-500">
+                <span className="min-w-0 truncate">Subtotal ({items.length} artículos)</span>
+                <span
+                  className="min-w-0 max-w-[9rem] truncate text-right font-mono font-semibold tabular-nums"
+                  title={formatCurrencyRD(totalAmount)}
+                >
                   {formatCurrencyRD(totalAmount)}
                 </span>
+              </div>
+              <div className="flex min-w-0 justify-between gap-2 text-slate-500">
+                <span className="min-w-0 truncate">ITBIS (0% exento en carnes frescas)</span>
+                <span className="shrink-0 font-mono font-semibold tabular-nums">RD$ 0.00</span>
+              </div>
+              <div className="flex min-w-0 items-baseline justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+                <span className="shrink-0 text-sm font-black uppercase tracking-tight text-slate-900">TOTAL A COBRAR</span>
+                <div className="min-w-0 flex-1 text-right">
+                  <AutoFitAmount
+                    value={formatCurrencyRD(totalAmount)}
+                    maxFontSize={30}
+                    minFontSize={16}
+                    className="font-black font-mono text-[#0B192C] tracking-tight"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -296,7 +318,7 @@ export function PaymentModal({
             {errorMsg && (
               <div className="mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-                <span>{errorMsg}</span>
+                <span className="min-w-0 break-words tabular-nums">{errorMsg}</span>
               </div>
             )}
 
@@ -304,13 +326,13 @@ export function PaymentModal({
             {paymentType === "CONTADO" && paymentMethod === "EFECTIVO" && (
               <div className="space-y-3">
                 {/* Display LUMINOSO de Efectivo Entregado & Devuelta (CERO fondos negros agresivos) */}
-                <div className="bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 border-2 border-emerald-500/30 rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
-                  <div>
+                <div className="flex min-w-0 items-center justify-between rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 p-3.5 shadow-sm">
+                  <div className="min-w-0 flex-1">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block mb-0.5">
                       Efectivo Recibido
                     </span>
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-sm font-bold text-slate-500">RD$</span>
+                    <div className="flex min-w-0 items-baseline gap-1">
+                      <span className="shrink-0 text-sm font-bold text-slate-500">RD$</span>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -342,19 +364,20 @@ export function PaymentModal({
                     </div>
                   </div>
 
-                  <div className="text-right border-l border-emerald-200/60 pl-4">
+                  <div className="min-w-0 max-w-[50%] border-l border-emerald-200/60 pl-4 text-right">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-0.5">
                       Cambio / Devuelta
                     </span>
-                    <span
-                      className={`text-2xl sm:text-3xl font-black font-mono ${
-                        changeCalc.isSufficient ? "text-emerald-700" : "text-rose-600"
-                      }`}
-                    >
-                      {changeCalc.isSufficient
+                    <AutoFitAmount
+                      value={changeCalc.isSufficient
                         ? formatCurrencyRD(changeCalc.change)
                         : `Falta ${formatCurrencyRD(changeCalc.remainingDue)}`}
-                    </span>
+                      maxFontSize={30}
+                      minFontSize={14}
+                      className={`font-black font-mono ${
+                        changeCalc.isSufficient ? "text-emerald-700" : "text-rose-600"
+                      }`}
+                    />
                   </div>
                 </div>
 
@@ -383,7 +406,7 @@ export function PaymentModal({
                 <div>
                   <h4 className="font-extrabold text-slate-900 text-base">Terminal de Tarjeta (Verifone / Cardnet)</h4>
                   <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-                    Cobre <span className="font-black text-slate-900">{formatCurrencyRD(totalAmount)}</span> en la terminal bancaria externa y confirme para cerrar el ticket.
+                    Cobre <span className="break-words font-black tabular-nums text-slate-900">{formatCurrencyRD(totalAmount)}</span> en la terminal bancaria externa y confirme para cerrar el ticket.
                   </p>
                 </div>
               </div>
@@ -402,23 +425,39 @@ export function PaymentModal({
                     </div>
 
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between text-slate-600">
-                        <span>Límite de Crédito Aprobado:</span>
-                        <span className="font-mono font-bold text-slate-900">{formatCurrencyRD(customer.creditLimit)}</span>
+                      <div className="flex min-w-0 justify-between gap-2 text-slate-600">
+                        <span className="min-w-0 truncate">Límite de Crédito Aprobado:</span>
+                        <span
+                          className="min-w-0 max-w-[9rem] truncate text-right font-mono font-bold tabular-nums text-slate-900"
+                          title={formatCurrencyRD(customer.creditLimit)}
+                        >
+                          {formatCurrencyRD(customer.creditLimit)}
+                        </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>Deuda Anterior:</span>
-                        <span className="font-mono font-bold text-slate-900">{formatCurrencyRD(customer.balance)}</span>
+                      <div className="flex min-w-0 justify-between gap-2 text-slate-600">
+                        <span className="min-w-0 truncate">Deuda Anterior:</span>
+                        <span
+                          className="min-w-0 max-w-[9rem] truncate text-right font-mono font-bold tabular-nums text-slate-900"
+                          title={formatCurrencyRD(customer.balance)}
+                        >
+                          {formatCurrencyRD(customer.balance)}
+                        </span>
                       </div>
-                      <div className="flex justify-between text-slate-900 font-bold pt-1.5 border-t border-amber-200/60">
-                        <span>Nueva Deuda Acumulada:</span>
-                        <span className="font-mono text-amber-900">
+                      <div className="flex min-w-0 justify-between gap-2 border-t border-amber-200/60 pt-1.5 font-bold text-slate-900">
+                        <span className="min-w-0 truncate">Nueva Deuda Acumulada:</span>
+                        <span
+                          className="min-w-0 max-w-[9rem] truncate text-right font-mono tabular-nums text-amber-900"
+                          title={creditStatus ? formatCurrencyRD(creditStatus.newBalance) : undefined}
+                        >
                           {creditStatus ? formatCurrencyRD(creditStatus.newBalance) : "..."}
                         </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>Crédito Restante Disponible:</span>
-                        <span className="font-mono font-bold text-emerald-700">
+                      <div className="flex min-w-0 justify-between gap-2 text-slate-600">
+                        <span className="min-w-0 truncate">Crédito Restante Disponible:</span>
+                        <span
+                          className="min-w-0 max-w-[9rem] truncate text-right font-mono font-bold tabular-nums text-emerald-700"
+                          title={creditStatus ? formatCurrencyRD(creditStatus.availableCredit) : undefined}
+                        >
                           {creditStatus ? formatCurrencyRD(creditStatus.availableCredit) : "..."}
                         </span>
                       </div>
@@ -429,7 +468,9 @@ export function PaymentModal({
                       <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1.5">
                         <div className="flex items-center gap-2 text-rose-800 text-xs font-bold">
                           <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                          <span>Excede el límite en {formatCurrencyRD(creditStatus.exceededAmount)}</span>
+                          <span className="min-w-0 break-words tabular-nums">
+                            Excede el límite en {formatCurrencyRD(creditStatus.exceededAmount)}
+                          </span>
                         </div>
                         <p className="text-[11px] font-medium text-rose-700">
                           Ajusta el monto o elige otro cliente para continuar.
@@ -466,10 +507,15 @@ export function PaymentModal({
               }
               className="w-full py-3 sm:py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-40 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-sm sm:text-lg cursor-pointer"
             >
-              <ShieldCheck className="w-6 h-6 stroke-[2.5]" />
-              {isSubmitting
-                ? "Procesando Venta..."
-                : `COBRAR ${formatCurrencyRD(totalAmount)}`}
+              <ShieldCheck className="w-6 h-6 shrink-0 stroke-[2.5]" />
+              <span
+                className="min-w-0 truncate tabular-nums"
+                title={formatCurrencyRD(totalAmount)}
+              >
+                {isSubmitting
+                  ? "Procesando Venta..."
+                  : `COBRAR ${formatCurrencyRD(totalAmount)}`}
+              </span>
             </button>
           </div>
         </div>

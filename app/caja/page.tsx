@@ -23,6 +23,7 @@ import {
   validateAndParseAmount,
 } from "@/lib/money";
 import { CashSessionReportModal, type CashReportSale } from "@/app/components/CashSessionReportModal";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 
 interface CashMovement {
   id: string;
@@ -486,68 +487,80 @@ export default function CashPage() {
       {report && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {/* Fondo Inicial */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+          <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Fondo Inicial
             </span>
-            <span className="text-lg font-black font-mono text-slate-900 block">
-              {formatCurrencyRD(report.openingAmount)}
-            </span>
+            <AutoFitAmount
+              value={formatCurrencyRD(report.openingAmount)}
+              maxFontSize={18}
+              className="font-mono font-black text-slate-900"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Apertura de turno</span>
           </div>
 
           {/* Ventas Efectivo */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+          <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Ventas en Efectivo
             </span>
-            <span className="text-lg font-black font-mono text-emerald-700 block">
-              +{formatCurrencyRD(report.cashSales)}
-            </span>
+            <AutoFitAmount
+              value={`+${formatCurrencyRD(report.cashSales)}`}
+              maxFontSize={18}
+              className="font-mono font-black text-emerald-700"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Cobradas al contado</span>
           </div>
 
           {/* Abonos Clientes */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+          <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Abonos de Deuda
             </span>
-            <span className="text-lg font-black font-mono text-emerald-700 block">
-              +{formatCurrencyRD(report.customerAbonos)}
-            </span>
+            <AutoFitAmount
+              value={`+${formatCurrencyRD(report.customerAbonos)}`}
+              maxFontSize={18}
+              className="font-mono font-black text-emerald-700"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Recibidos en efectivo</span>
           </div>
 
           {/* Ingresos Manuales */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+          <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Ingresos Manuales
             </span>
-            <span className="text-lg font-black font-mono text-slate-800 block">
-              +{formatCurrencyRD(report.manualIngresos)}
-            </span>
+            <AutoFitAmount
+              value={`+${formatCurrencyRD(report.manualIngresos)}`}
+              maxFontSize={18}
+              className="font-mono font-black text-slate-800"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Cambio extra / otros</span>
           </div>
 
           {/* Retiros Manuales */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+          <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Retiros / Salidas
             </span>
-            <span className="text-lg font-black font-mono text-rose-600 block">
-              -{formatCurrencyRD(report.manualRetiros)}
-            </span>
+            <AutoFitAmount
+              value={`-${formatCurrencyRD(report.manualRetiros)}`}
+              maxFontSize={18}
+              className="font-mono font-black text-rose-600"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Hielo, compras, banco</span>
           </div>
 
           {/* Total Esperado en Caja (Destacado) */}
-          <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50/60 rounded-2xl p-4 shadow-xs border-2 border-emerald-500/30">
+          <div className="min-w-0 bg-gradient-to-br from-emerald-50 via-white to-teal-50/60 rounded-2xl p-4 shadow-xs border-2 border-emerald-500/30">
             <span className="text-[11px] font-black text-emerald-800 uppercase tracking-wider block mb-1">
               Efectivo Esperado
             </span>
-            <span className="text-xl font-black font-mono text-emerald-800 block">
-              {formatCurrencyRD(report.expectedAmount)}
-            </span>
+            <AutoFitAmount
+              value={formatCurrencyRD(report.expectedAmount)}
+              maxFontSize={20}
+              className="font-mono font-black text-emerald-800"
+            />
             <span className="text-[10px] text-slate-500 font-medium">Debe haber en caja</span>
           </div>
         </div>
@@ -571,7 +584,7 @@ export default function CashPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full min-w-[36rem] text-xs text-left">
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
                 <tr>
                   <th className="py-2.5 px-3">Hora</th>
@@ -600,7 +613,7 @@ export default function CashPage() {
                       <td className="py-2.5 px-3 text-slate-700 font-medium">
                         {m.reason || "Sin detalle"}
                       </td>
-                      <td className={`py-2.5 px-3 text-right font-bold font-mono ${isPositive ? "text-emerald-700" : "text-rose-600"}`}>
+                      <td className={`whitespace-nowrap py-2.5 px-3 text-right font-bold font-mono tabular-nums ${isPositive ? "text-emerald-700" : "text-rose-600"}`}>
                         {isPositive ? "+" : "-"}{formatCurrencyRD(m.amount)}
                       </td>
                     </tr>
@@ -697,12 +710,12 @@ export default function CashPage() {
                           )}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-right font-mono">{formatCurrencyRD(session.openingAmount)}</td>
-                      <td className="py-3 px-3 text-right font-mono">{formatCurrencyRD(session.expectedAmount)}</td>
-                      <td className="py-3 px-3 text-right font-mono">
+                      <td className="whitespace-nowrap py-3 px-3 text-right font-mono tabular-nums">{formatCurrencyRD(session.openingAmount)}</td>
+                      <td className="whitespace-nowrap py-3 px-3 text-right font-mono tabular-nums">{formatCurrencyRD(session.expectedAmount)}</td>
+                      <td className="whitespace-nowrap py-3 px-3 text-right font-mono tabular-nums">
                         {session.countedAmount === null ? "—" : formatCurrencyRD(session.countedAmount)}
                       </td>
-                      <td className={`py-3 px-3 text-right font-mono font-bold ${
+                      <td className={`whitespace-nowrap py-3 px-3 text-right font-mono font-bold tabular-nums ${
                         difference === null || difference.isZero()
                           ? "text-slate-500"
                           : difference.isNegative() ? "text-rose-600" : "text-amber-700"
@@ -852,7 +865,7 @@ export default function CashPage() {
                         {sale.lines.map((line) => line.productName).join(", ")}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                    <td className="whitespace-nowrap py-2.5 px-3 text-right font-mono font-bold tabular-nums text-slate-900">
                       {formatCurrencyRD(sale.total)}
                     </td>
                     <td className="py-2.5 px-3 text-center">
@@ -899,7 +912,7 @@ export default function CashPage() {
                 value={openingInput}
                 onChange={(e) => setOpeningInput(e.target.value)}
                 inputMode="decimal"
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-lg font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full min-w-0 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-base font-bold tabular-nums text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none sm:text-lg"
               />
             </div>
 
@@ -961,7 +974,7 @@ export default function CashPage() {
                 value={movAmount}
                 onChange={(e) => setMovAmount(e.target.value)}
                 inputMode="decimal"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-base font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full min-w-0 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold tabular-nums text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none sm:text-base"
               />
             </div>
 
@@ -1037,25 +1050,33 @@ export default function CashPage() {
               )}
 
               {/* Comparador de Efectivo */}
-              <div className="grid grid-cols-3 gap-3 bg-gradient-to-r from-emerald-50/70 via-white to-slate-50 border-2 border-emerald-500/30 p-4 rounded-2xl shadow-sm">
-                <div>
+              <div className="grid grid-cols-1 gap-3 bg-gradient-to-r from-emerald-50/70 via-white to-slate-50 border-2 border-emerald-500/30 p-4 rounded-2xl shadow-sm sm:grid-cols-3">
+                <div className="min-w-0">
                   <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Efectivo Esperado</span>
-                  <span className="text-lg font-bold font-mono text-slate-900">{formatCurrencyRD(report.expectedAmount)}</span>
+                  <AutoFitAmount
+                    value={formatCurrencyRD(report.expectedAmount)}
+                    maxFontSize={18}
+                    className="font-mono font-bold text-slate-900"
+                  />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] text-emerald-800 uppercase font-black block mb-1">Efectivo Contado</span>
-                  <span className="text-xl font-black font-mono text-emerald-700">
-                    {formatCurrencyRD(countedFromDenominations)}
-                  </span>
+                  <AutoFitAmount
+                    value={formatCurrencyRD(countedFromDenominations)}
+                    maxFontSize={20}
+                    className="font-mono font-black text-emerald-700"
+                  />
                 </div>
-                <div className="border-l border-emerald-200/60 pl-3">
+                <div className="min-w-0 border-l border-emerald-200/60 pl-3">
                   <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Diferencia</span>
-                  <span className={`text-lg font-black font-mono ${
-                    differenceDecimal.isZero() ? "text-emerald-700" :
-                    differenceDecimal.isNegative() ? "text-rose-600" : "text-amber-700"
-                  }`}>
-                    {differenceDecimal.isZero() ? formatCurrencyRD("0.00") : formatCurrencyRD(differenceDecimal.toFixed(2))}
-                  </span>
+                  <AutoFitAmount
+                    value={differenceDecimal.isZero() ? formatCurrencyRD("0.00") : formatCurrencyRD(differenceDecimal.toFixed(2))}
+                    maxFontSize={18}
+                    className={`font-mono font-black ${
+                      differenceDecimal.isZero() ? "text-emerald-700" :
+                      differenceDecimal.isNegative() ? "text-rose-600" : "text-amber-700"
+                    }`}
+                  />
                 </div>
               </div>
 
@@ -1091,8 +1112,8 @@ export default function CashPage() {
                         key={denom.value}
                         className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
                       >
-                        <span className="font-bold text-slate-700 w-24">{denom.label}</span>
-                        <div className="flex items-center gap-1">
+                        <span className="shrink-0 truncate font-bold text-slate-700 w-20 sm:w-24">{denom.label}</span>
+                        <div className="flex min-w-0 items-center gap-1">
                           <span className="text-slate-400 text-[10px]">cant:</span>
                           <input
                             type="number"
@@ -1109,12 +1130,15 @@ export default function CashPage() {
                                 [denom.value]: val,
                               }));
                             }}
-                            className="w-14 py-1 px-2 text-center bg-white border border-slate-200 rounded-lg font-mono font-bold text-slate-900 focus:ring-1 focus:ring-emerald-500 outline-none"
+                            className="w-14 shrink-0 py-1 px-2 text-center bg-white border border-slate-200 rounded-lg font-mono font-bold tabular-nums text-slate-900 focus:ring-1 focus:ring-emerald-500 outline-none"
                           />
                         </div>
-                        <span className="font-mono text-slate-500 font-semibold w-16 text-right">
-                          {formatCurrencyRD(subtotal)}
-                        </span>
+                        <AutoFitAmount
+                          value={formatCurrencyRD(subtotal)}
+                          maxFontSize={12}
+                          minFontSize={8}
+                          className="min-w-0 flex-1 text-right font-mono font-semibold text-slate-500"
+                        />
                       </div>
                     );
                   })}

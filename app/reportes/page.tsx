@@ -14,6 +14,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 import { formatCurrencyRD } from "@/lib/money";
 import { MeatBadge } from "@/lib/icons/meat-icons";
 
@@ -100,10 +101,10 @@ function MetricCard({
   return (
     <article className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
-      <span className="min-w-0">
-        <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
-        <span className="mt-1 block truncate text-xl font-black tracking-tight text-slate-900">{value}</span>
-        <span className="mt-0.5 block truncate text-[10px] text-slate-400">{helper}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-slate-500" title={label}>{label}</span>
+        <AutoFitAmount value={value} maxFontSize={20} minFontSize={13} className="mt-1 font-black tracking-tight text-slate-900" />
+        <span className="mt-0.5 block truncate text-[10px] text-slate-400" title={helper}>{helper}</span>
       </span>
     </article>
   );
@@ -398,7 +399,7 @@ export default function ReportesPage() {
                       const height = maxDaily > 0 ? (total / maxDaily) * 100 : 0;
                       return (
                         <div key={day.date} className="group flex h-full w-10 flex-col items-center justify-end gap-2">
-                          <span className="text-[9px] font-medium text-slate-500 opacity-0 transition group-hover:opacity-100" title={formatCurrencyRD(day.total)}>
+                          <span className="max-w-full truncate text-[9px] font-medium tabular-nums text-slate-500 opacity-0 transition group-hover:opacity-100" title={formatCurrencyRD(day.total)}>
                             {total > 0 ? formatCurrencyRD(day.total) : ""}
                           </span>
                           <div className="flex h-[78%] w-full items-end justify-center">
@@ -426,18 +427,18 @@ export default function ReportesPage() {
               </div>
               <div className="space-y-5">
                 <div>
-                  <div className="mb-1.5 flex justify-between text-xs">
+                  <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
                     <span className="font-semibold text-slate-600">Contado</span>
-                    <span className="font-bold text-slate-900">{formatCurrencyRD(data.metrics.cashTotal)}</span>
+                    <span className="min-w-0 max-w-[60%] truncate font-bold tabular-nums text-slate-900" title={formatCurrencyRD(data.metrics.cashTotal)}>{formatCurrencyRD(data.metrics.cashTotal)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full bg-emerald-600" style={{ width: `${cashPercent}%` }} />
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1.5 flex justify-between text-xs">
+                  <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
                     <span className="font-semibold text-slate-600">Crédito</span>
-                    <span className="font-bold text-slate-900">{formatCurrencyRD(data.metrics.creditTotal)}</span>
+                    <span className="min-w-0 max-w-[60%] truncate font-bold tabular-nums text-slate-900" title={formatCurrencyRD(data.metrics.creditTotal)}>{formatCurrencyRD(data.metrics.creditTotal)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full bg-violet-500" style={{ width: `${creditPercent}%` }} />
@@ -451,7 +452,7 @@ export default function ReportesPage() {
                 </div>
                 <div className="mt-2 flex items-baseline justify-between gap-2">
                   <span className="text-xl font-black text-rose-900">{data.metrics.voidedCount} tickets</span>
-                  <span className="text-xs font-bold text-rose-800">{formatCurrencyRD(data.metrics.voidedTotal)}</span>
+                  <span className="min-w-0 max-w-[55%] truncate text-xs font-bold tabular-nums text-rose-800" title={formatCurrencyRD(data.metrics.voidedTotal)}>{formatCurrencyRD(data.metrics.voidedTotal)}</span>
                 </div>
                 <p className="mt-1 text-[10px] text-rose-700">Se muestran aparte y no se suman a los ingresos.</p>
               </div>
@@ -469,8 +470,8 @@ export default function ReportesPage() {
                   {data.categorySales.map((category, index) => (
                     <div key={category.name}>
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-semibold text-slate-700">{category.name}</span>
-                        <span className="shrink-0 font-bold text-slate-900">{formatCurrencyRD(category.total)}</span>
+                        <span className="truncate font-semibold text-slate-700" title={category.name}>{category.name}</span>
+                        <span className="shrink-0 max-w-[45%] truncate font-bold tabular-nums text-slate-900" title={formatCurrencyRD(category.total)}>{formatCurrencyRD(category.total)}</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                         <div
@@ -498,10 +499,10 @@ export default function ReportesPage() {
                       <span className="w-6 text-center text-xs font-bold text-slate-400">{String(index + 1).padStart(2, "0")}</span>
                       <MeatBadge iconId={product.iconId} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-800">{product.name}</p>
+                        <p className="truncate text-sm font-semibold text-slate-800" title={product.name}>{product.name}</p>
                         <p className="mt-0.5 text-[11px] text-slate-500">{product.saleLines} líneas vendidas</p>
                       </div>
-                      <p className="shrink-0 text-sm font-bold text-slate-900">{formatCurrencyRD(product.total)}</p>
+                      <p className="shrink-0 max-w-[40%] truncate text-sm font-bold tabular-nums text-slate-900" title={formatCurrencyRD(product.total)}>{formatCurrencyRD(product.total)}</p>
                     </div>
                   ))}
                 </div>
@@ -526,10 +527,10 @@ export default function ReportesPage() {
                     <div key={customer.id} className="flex items-center gap-3 py-3">
                       <span className="w-6 text-center text-xs font-bold text-slate-400">{String(index + 1).padStart(2, "0")}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-800">{customer.name}</p>
+                        <p className="truncate text-sm font-semibold text-slate-800" title={customer.name}>{customer.name}</p>
                         <p className="text-[11px] text-slate-500">{customer.tickets} tickets</p>
                       </div>
-                      <span className="shrink-0 text-sm font-bold text-slate-900">{formatCurrencyRD(customer.total)}</span>
+                      <span className="shrink-0 max-w-[40%] truncate text-sm font-bold tabular-nums text-slate-900" title={formatCurrencyRD(customer.total)}>{formatCurrencyRD(customer.total)}</span>
                     </div>
                   ))}
                 </div>
@@ -566,15 +567,15 @@ export default function ReportesPage() {
                               {new Date(sale.createdAt).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
                             </span>
                           </td>
-                          <td className="max-w-40 truncate py-2.5 pr-3 text-slate-600">{sale.customerName}</td>
+                          <td className="max-w-40 truncate py-2.5 pr-3 text-slate-600" title={sale.customerName}>{sale.customerName}</td>
                           <td className="py-2.5 pr-3">
                             <span className="block text-slate-600">{sale.paymentType === "CREDITO" ? "Crédito" : "Contado"}</span>
                             <span className={`text-[10px] font-bold ${sale.status === "VOIDED" ? "text-rose-700" : "text-emerald-700"}`}>
                               {sale.status === "VOIDED" ? "Anulada" : `${sale.lineCount} líneas`}
                             </span>
                           </td>
-                          <td className={`py-2.5 text-right font-bold ${sale.status === "VOIDED" ? "text-rose-700 line-through" : "text-slate-900"}`}>
-                            {formatCurrencyRD(sale.total)}
+                          <td className={`max-w-[9rem] py-2.5 text-right font-bold tabular-nums ${sale.status === "VOIDED" ? "text-rose-700 line-through" : "text-slate-900"}`}>
+                            <span className="block truncate" title={formatCurrencyRD(sale.total)}>{formatCurrencyRD(sale.total)}</span>
                           </td>
                         </tr>
                       ))}

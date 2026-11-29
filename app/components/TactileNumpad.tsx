@@ -41,10 +41,10 @@ export function TactileNumpad({
   };
 
   return (
-    <div className={`flex flex-col gap-2.5 select-none ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-2.5 select-none ${className}`}>
       {/* Botones de sugerencias rápidas (chips táctiles) */}
       {quickAmounts && quickAmounts.length > 0 && (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid min-w-0 grid-cols-4 gap-1.5">
           {quickAmounts.map((amt) => {
             const isExact = amt === "Exacto";
             return (
@@ -53,11 +53,12 @@ export function TactileNumpad({
                 type="button"
                 onClick={() => onQuickAmountSelect && onQuickAmountSelect(amt)}
                 aria-label={isExact ? "Usar el monto exacto de la venta" : `Usar ${prefix}${amt}`}
-                className={`py-2 px-1 text-xs font-bold rounded-xl border transition-all active:scale-95 shadow-xs text-center ${
+                className={`min-w-0 truncate py-2 px-1 text-[11px] font-bold tabular-nums rounded-xl border transition-all active:scale-95 shadow-xs text-center sm:text-xs ${
                   isExact
                     ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                     : "border-slate-200/90 bg-white/80 hover:bg-white text-slate-800"
                 }`}
+                title={isExact ? "Usar el monto exacto de la venta" : `${prefix}${amt}`}
               >
                 {isExact ? "Exacto" : `${prefix}${amt}`}
               </button>
@@ -67,7 +68,7 @@ export function TactileNumpad({
       )}
 
       {/* Matriz Numérica Táctil 3x4 */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid min-w-0 grid-cols-3 gap-2">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
           <button
             key={num}
@@ -108,16 +109,16 @@ export function TactileNumpad({
           className="h-13 sm:h-14 text-slate-600 rounded-2xl border border-slate-200/80 bg-slate-100/80 hover:bg-slate-200/80 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
           title="Borrar último dígito"
         >
-          <Delete className="w-5 h-5 text-slate-600" />
+          <Delete className="w-5 h-5 shrink-0 text-slate-600" />
         </button>
       </div>
 
       {/* Limpiar entrada completa */}
-      <div className="flex justify-end">
+      <div className="flex min-w-0 justify-end">
         <button
           type="button"
           onClick={handleClear}
-          className="text-[11px] text-slate-400 hover:text-rose-600 font-semibold transition-colors py-0.5"
+          className="shrink-0 py-0.5 text-[11px] font-semibold text-slate-400 transition-colors hover:text-rose-600"
         >
           Limpiar valor
         </button>

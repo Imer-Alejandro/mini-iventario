@@ -155,6 +155,23 @@ a {
     padding: 4mm !important;
   }
 
+  /* En el PDF se muestra el valor completo aunque en pantalla haya tenido que
+     reducirse o recortarse para caber en su cuadro. */
+  .auto-fit-amount {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    font-size: 0.85rem !important;
+  }
+
+  .cash-report-print .auto-fit-amount {
+    font-size: 11px !important;
+  }
+
+  .receipt-print .auto-fit-amount {
+    font-size: 10px !important;
+  }
+
   .cash-report-no-print,
   .receipt-no-print {
     display: none !important;

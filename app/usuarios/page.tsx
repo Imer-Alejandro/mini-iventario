@@ -60,9 +60,9 @@ function SummaryCard({
     <article className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
       <span className="min-w-0">
-        <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
-        <span className="mt-1 block text-2xl font-black tracking-tight text-slate-900">{value}</span>
-        <span className="block truncate text-[10px] text-slate-400">{helper}</span>
+        <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-slate-500" title={label}>{label}</span>
+        <span className="mt-1 block text-2xl font-black tracking-tight text-slate-900 tabular-nums">{value}</span>
+        <span className="block truncate text-[10px] text-slate-400" title={helper}>{helper}</span>
       </span>
     </article>
   );

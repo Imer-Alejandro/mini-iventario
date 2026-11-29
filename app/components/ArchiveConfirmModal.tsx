@@ -47,7 +47,7 @@ export function ArchiveConfirmModal({
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-rose-700">Confirmación requerida</p>
             <h2 id="archive-confirm-title" className="mt-1 text-lg font-black text-slate-900">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-xl p-2 text-slate-400 hover:bg-white hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-white hover:text-slate-700">
             <X className="h-5 w-5" />
           </button>
         </header>
@@ -60,18 +60,18 @@ export function ArchiveConfirmModal({
           </div>
 
           {blockedReason && (
-            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-relaxed text-amber-900">
+            <p role="status" className="break-words rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-relaxed text-amber-900">
               {blockedReason}
             </p>
           )}
           {error && (
-            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-rose-800">
+            <p role="alert" className="break-words rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-rose-800">
               {error}
             </p>
           )}
 
           <label className="block space-y-1.5 text-xs font-bold text-slate-700">
-            Escribe <span className="select-all rounded bg-slate-100 px-1.5 py-0.5 font-mono">{entityName}</span> para confirmar
+            Escribe <span className="select-all break-words rounded bg-slate-100 px-1.5 py-0.5 font-mono">{entityName}</span> para confirmar
             <input
               autoFocus
               value={confirmation}

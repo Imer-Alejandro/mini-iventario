@@ -19,6 +19,7 @@ import { formatCurrencyRD } from "@/lib/money";
 import { DEFAULT_MEAT_ICON_ID, MeatBadge } from "@/lib/icons/meat-icons";
 import { MeatIconPicker, MeatIconPickerModal } from "@/app/components/MeatIconPicker";
 import { ArchiveConfirmModal } from "@/app/components/ArchiveConfirmModal";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 
 interface Product {
   id: string;
@@ -686,10 +687,10 @@ export default function InventarioPage() {
       {/* Header */}
       <div className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center">
+          <div className="w-14 h-14 shrink-0 rounded-2xl bg-slate-900 text-white flex items-center justify-center">
             <Package className="w-7 h-7 text-emerald-400" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Inventario & Mermas</h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               Control de stock al gramo · Ubicaciones · Desposte y mermas por corte
@@ -754,39 +755,37 @@ export default function InventarioPage() {
 
       {/* Tarjetas Resumen */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Cortes Activos
           </span>
-          <span className="text-2xl font-black font-mono text-slate-900 block">{products.length}</span>
+          <span className="text-2xl font-black font-mono tabular-nums text-slate-900 block">{products.length}</span>
           <span className="text-[10px] text-slate-500 font-medium">En catálogo</span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Valoración (Costo)
           </span>
-          <span className="text-xl font-black font-mono text-emerald-700 block">
-            {formatCurrencyRD(totalValuation.toFixed(2))}
-          </span>
+          <AutoFitAmount value={formatCurrencyRD(totalValuation.toFixed(2))} maxFontSize={20} minFontSize={10} className="font-black font-mono text-emerald-700" />
           <span className="text-[10px] text-slate-500 font-medium">Stock valorizado</span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Alertas de Stock Bajo
           </span>
-          <span className={`text-2xl font-black font-mono block ${alerts.length > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+          <span className={`text-2xl font-black font-mono tabular-nums block ${alerts.length > 0 ? "text-rose-600" : "text-emerald-700"}`}>
             {alerts.length}
           </span>
           <span className="text-[10px] text-slate-500 font-medium">Bajo stock mínimo</span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div className="min-w-0 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Ubicaciones Físicas
           </span>
-          <span className="text-2xl font-black font-mono text-slate-900 block">{locations.length}</span>
+          <span className="text-2xl font-black font-mono tabular-nums text-slate-900 block">{locations.length}</span>
           <span className="text-[10px] text-slate-500 font-medium">Cámaras y mostrador</span>
         </div>
       </div>
@@ -801,22 +800,22 @@ export default function InventarioPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {alerts.map((al) => (
-              <div key={al.productId} className="bg-white p-3 rounded-2xl border border-amber-200/80 shadow-xs text-xs space-y-1">
-                <div className="flex justify-between font-bold text-slate-900">
-                  <span className="truncate">{al.productName}</span>
-                  <span className="font-mono text-[11px] text-slate-400">{al.productCode}</span>
+              <div key={al.productId} className="min-w-0 bg-white p-3 rounded-2xl border border-amber-200/80 shadow-xs text-xs space-y-1">
+                <div className="flex justify-between gap-2 font-bold text-slate-900">
+                  <span title={al.productName} className="min-w-0 truncate">{al.productName}</span>
+                  <span title={al.productCode} className="shrink-0 font-mono text-[11px] text-slate-400">{al.productCode}</span>
                 </div>
-                <div className="flex justify-between text-slate-500 text-[11px]">
-                  <span>Stock Actual:</span>
-                  <span className="font-mono font-bold text-rose-600">{al.currentStock} kg</span>
+                <div className="flex justify-between gap-2 text-slate-500 text-[11px]">
+                  <span className="shrink-0">Stock Actual:</span>
+                  <span title={`${al.currentStock} kg`} className="min-w-0 truncate font-mono font-bold tabular-nums text-rose-600">{al.currentStock} kg</span>
                 </div>
-                <div className="flex justify-between text-slate-500 text-[11px]">
-                  <span>Mínimo:</span>
-                  <span className="font-mono">{al.minStock} kg</span>
+                <div className="flex justify-between gap-2 text-slate-500 text-[11px]">
+                  <span className="shrink-0">Mínimo:</span>
+                  <span title={`${al.minStock} kg`} className="min-w-0 truncate font-mono tabular-nums">{al.minStock} kg</span>
                 </div>
-                <div className="flex justify-between text-emerald-800 font-bold text-[11px] pt-1 border-t border-slate-100">
-                  <span>Pedido Sugerido:</span>
-                  <span className="font-mono">{al.suggestedQty} kg</span>
+                <div className="flex justify-between gap-2 text-emerald-800 font-bold text-[11px] pt-1 border-t border-slate-100">
+                  <span className="shrink-0">Pedido Sugerido:</span>
+                  <span title={`${al.suggestedQty} kg`} className="min-w-0 truncate font-mono tabular-nums">{al.suggestedQty} kg</span>
                 </div>
               </div>
             ))}
@@ -843,7 +842,7 @@ export default function InventarioPage() {
             }`}
           >
             <span className="block text-xs font-extrabold">Todas las ubicaciones</span>
-            <span className={`block text-[10px] ${selectedLocationId === "ALL" ? "text-slate-300" : "text-slate-500"}`}>
+            <span className={`block text-[10px] tabular-nums ${selectedLocationId === "ALL" ? "text-slate-300" : "text-slate-500"}`}>
               {products.length} productos
             </span>
           </button>
@@ -864,7 +863,7 @@ export default function InventarioPage() {
                 }`}
               >
                 <span className="block max-w-48 truncate text-xs font-extrabold">{location.name}</span>
-                <span className={`block text-[10px] ${isSelected ? "text-emerald-100" : "text-slate-500"}`}>
+                <span className={`block text-[10px] tabular-nums ${isSelected ? "text-emerald-100" : "text-slate-500"}`}>
                   {productsInLocation} productos con stock
                 </span>
               </button>
@@ -940,35 +939,35 @@ export default function InventarioPage() {
                 const isLow = parseFloat(currentStock) <= parseFloat(p.minStock);
                 return (
                   <tr key={p.id} className="hover:bg-slate-50/50">
-                    <td className="py-2.5 px-3 font-mono font-bold text-slate-400">{p.code}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold tabular-nums text-slate-400"><span className="block max-w-32 truncate" title={p.code}>{p.code}</span></td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2.5">
                         <button
                           type="button"
                           onClick={() => setIconAssignProduct(p)}
                           title="Asignar icono"
-                          className="rounded-xl transition hover:scale-105"
+                          className="shrink-0 rounded-xl transition hover:scale-105"
                         >
                           <MeatBadge iconId={p.iconId} size="sm" />
                         </button>
-                        <div>
-                          <span className="block font-semibold text-slate-900">{p.name}</span>
-                          <span className="text-[10px] text-slate-400">{categories.find((category) => category.id === p.categoryId)?.name || "Sin categoría"}</span>
+                        <div className="min-w-0">
+                          <span className="block max-w-56 truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
+                          <span className="block truncate text-[10px] text-slate-400">{categories.find((category) => category.id === p.categoryId)?.name || "Sin categoría"}</span>
                           {p.status === "INACTIVE" && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500">Archivado</span>}
                         </div>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-slate-600">{formatCurrencyRD(p.cost)}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">{formatCurrencyRD(p.price)}</td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap text-slate-600">{formatCurrencyRD(p.cost)}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold tabular-nums whitespace-nowrap text-emerald-700">{formatCurrencyRD(p.price)}</td>
                     <td className="py-2.5 px-3 text-right">
-                      <span className={`px-2 py-0.5 rounded-md font-mono font-bold text-xs ${
+                      <span title={`${currentStock} ${p.unit}`} className={`inline-block max-w-full truncate px-2 py-0.5 rounded-md font-mono font-bold tabular-nums whitespace-nowrap text-xs ${
                         isLow ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-800"
                       }`}>
                         {currentStock} {p.unit}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-slate-500">{p.minStock} {p.unit}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-500">{p.targetStock} {p.unit}</td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap text-slate-500">{p.minStock} {p.unit}</td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap text-slate-500">{p.targetStock} {p.unit}</td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
@@ -1004,12 +1003,12 @@ export default function InventarioPage() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/35 p-3 backdrop-blur-sm">
           <div className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
             <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-700">Catálogo</p>
                 <h2 className="text-xl font-bold tracking-tight text-slate-900">{editingProduct ? "Editar producto" : "Crear producto"}</h2>
                 <p className="mt-1 text-sm text-slate-500">Identifica cada corte con un icono, sin fotos ni descripciones confusas.</p>
               </div>
-              <button type="button" onClick={() => setIsProductModalOpen(false)} aria-label="Cerrar" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <button type="button" onClick={() => setIsProductModalOpen(false)} aria-label="Cerrar" className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -1099,16 +1098,16 @@ export default function InventarioPage() {
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Precio de venta (RD$)
-                <input type="number" min="0" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
+                <input type="number" min="0" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm text-slate-900 outline-none focus:border-emerald-500" />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Costo (RD$)
-                <input type="number" min="0" step="0.01" value={productForm.cost} onChange={(event) => setProductForm({ ...productForm, cost: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
+                <input type="number" min="0" step="0.01" value={productForm.cost} onChange={(event) => setProductForm({ ...productForm, cost: event.target.value })} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm text-slate-900 outline-none focus:border-emerald-500" />
               </label>
               {editingProduct ? (
                 <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5">
                   <span className="block text-xs font-semibold text-sky-900">Existencia actual total</span>
-                  <span className="mt-1 block font-mono text-sm font-bold text-sky-950">
+                  <span title={`${editingProduct.currentStock} ${productForm.unit}`} className="mt-1 block max-w-full truncate font-mono tabular-nums text-sm font-bold text-sky-950">
                     {editingProduct.currentStock} {productForm.unit}
                   </span>
                   <span className="mt-1 block text-[10px] text-sky-800">
@@ -1125,7 +1124,7 @@ export default function InventarioPage() {
                       step={productForm.allowsDecimals ? "0.001" : "1"}
                       value={productForm.initialStock}
                       onChange={(event) => setProductForm({ ...productForm, initialStock: event.target.value })}
-                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                      className="w-full min-w-0 max-w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm text-slate-900 outline-none focus:border-emerald-500"
                     />
                   </label>
                   <p className="text-[10px] leading-relaxed text-emerald-800">
@@ -1218,11 +1217,11 @@ export default function InventarioPage() {
               )}
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Stock mínimo
-                <input type="number" min="0" step="0.001" value={productForm.minStock} onChange={(event) => setProductForm({ ...productForm, minStock: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
+                <input type="number" min="0" step="0.001" value={productForm.minStock} onChange={(event) => setProductForm({ ...productForm, minStock: event.target.value })} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm text-slate-900 outline-none focus:border-emerald-500" />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-slate-600">
                 Stock objetivo
-                <input type="number" min="0" step="0.001" value={productForm.targetStock} onChange={(event) => setProductForm({ ...productForm, targetStock: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500" />
+                <input type="number" min="0" step="0.001" value={productForm.targetStock} onChange={(event) => setProductForm({ ...productForm, targetStock: event.target.value })} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm text-slate-900 outline-none focus:border-emerald-500" />
               </label>
             </div>
 
@@ -1250,6 +1249,7 @@ export default function InventarioPage() {
 
       {iconAssignProduct && (
         <MeatIconPickerModal
+          key={iconAssignProduct.id}
           selectedIconId={iconAssignProduct.iconId || DEFAULT_MEAT_ICON_ID}
           productName={iconAssignProduct.name}
           onClose={() => setIconAssignProduct(null)}
@@ -1297,7 +1297,7 @@ export default function InventarioPage() {
             className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/80 bg-white shadow-2xl"
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200/70 bg-slate-50/80 p-5 sm:p-6">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">Inventario</span>
                 <h2 id="location-modal-title" className="mt-1 text-xl font-black text-slate-900">Gestionar ubicaciones</h2>
                 <p className="mt-1 text-xs text-slate-500">Organiza las cámaras, congeladores y mostradores del inventario.</p>
@@ -1310,7 +1310,7 @@ export default function InventarioPage() {
                   setLocationDraft("");
                 }}
                 aria-label="Cerrar gestión de ubicaciones"
-                className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
+                className="shrink-0 rounded-xl p-2 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1367,7 +1367,7 @@ export default function InventarioPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-black uppercase tracking-wide text-slate-500">Ubicaciones registradas</h3>
-                  <span className="text-[11px] font-semibold text-slate-400">{locations.length} en total</span>
+                  <span className="text-[11px] font-semibold tabular-nums text-slate-400">{locations.length} en total</span>
                 </div>
                 {locations.map((location) => {
                   const stockedProductCount = products.filter(
@@ -1385,20 +1385,20 @@ export default function InventarioPage() {
                         <MapPin className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-extrabold text-slate-900">{location.name}</p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p title={location.name} className="truncate text-sm font-extrabold text-slate-900">{location.name}</p>
+                        <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
                           {stockedProductCount} productos con existencias
                           {stockedProductCount > 0 && location.status === "ACTIVE"
                             ? " · traslada el stock para poder desactivarla"
                             : ""}
                         </p>
                       </div>
-                      <span className={`w-fit rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
+                      <span className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
                         location.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
                       }`}>
                         {location.status === "ACTIVE" ? "Activa" : "Inactiva"}
                       </span>
-                      <div className="flex gap-2 sm:ml-1">
+                      <div className="flex shrink-0 gap-2 sm:ml-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -1474,7 +1474,7 @@ export default function InventarioPage() {
             className="w-full max-w-lg space-y-4 rounded-3xl border border-white/80 bg-white p-5 shadow-2xl sm:p-6"
           >
             <header className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">Inventario</span>
                 <h2 id="entry-modal-title" className="mt-1 text-lg font-black text-slate-900">Registrar entrada</h2>
                 <p className="mt-1 text-xs text-slate-500">Selecciona qué producto ingresó y dónde se almacenará.</p>
@@ -1483,7 +1483,7 @@ export default function InventarioPage() {
                 type="button"
                 onClick={() => setIsEntryModalOpen(false)}
                 aria-label="Cerrar entrada"
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1516,10 +1516,10 @@ export default function InventarioPage() {
               >
                 {selectedEntryProduct ? (
                   <>
-                    <MeatBadge iconId={selectedEntryProduct.iconId} size="sm" />
+                    <span className="shrink-0"><MeatBadge iconId={selectedEntryProduct.iconId} size="sm" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-slate-900">{selectedEntryProduct.name}</span>
-                      <span className="text-[10px] font-bold text-slate-400">
+                      <span title={`${selectedEntryProduct.code} · ${selectedEntryProduct.currentStock} ${selectedEntryProduct.unit} en stock`} className="block truncate tabular-nums text-[10px] font-bold text-slate-400">
                         {selectedEntryProduct.code} · {selectedEntryProduct.currentStock} {selectedEntryProduct.unit} en stock
                       </span>
                     </span>
@@ -1562,14 +1562,14 @@ export default function InventarioPage() {
                 value={entryQty}
                 onChange={(event) => setEntryQty(event.target.value)}
                 placeholder="Ej. 5.000"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500"
+                className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono tabular-nums text-sm font-bold text-slate-900 outline-none focus:border-emerald-500"
               />
             </label>
 
             {selectedEntryProduct && (
               <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-900">
                 Costo unitario del producto:{" "}
-                <span className="font-mono font-bold">
+                <span className="font-mono font-bold tabular-nums break-words">
                   {selectedEntryProduct.cost
                     ? formatCurrencyRD(Number(selectedEntryProduct.cost))
                     : "Sin costo registrado"}
@@ -1622,10 +1622,10 @@ export default function InventarioPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 w-full max-w-md space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center">
                 <Scissors className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-extrabold text-slate-900 text-base">Registrar Merma / Desposte</h3>
                 <p className="text-xs text-slate-500">Pérdida por corte, grasa, hueso o deshidratación</p>
               </div>
@@ -1660,7 +1660,7 @@ export default function InventarioPage() {
                 placeholder="Ej: 1.500"
                 value={mermaQty}
                 onChange={(e) => setMermaQty(e.target.value)}
-                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold text-slate-900 outline-none"
+                className="w-full min-w-0 max-w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono tabular-nums text-sm font-bold text-slate-900 outline-none"
               />
             </div>
 
@@ -1713,11 +1713,11 @@ export default function InventarioPage() {
             className="w-full max-w-lg space-y-5 rounded-3xl border border-white/80 bg-white p-5 shadow-2xl sm:p-6"
           >
             <header className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
                   <ArrowRightLeft className="h-5 w-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 id="transfer-modal-title" className="font-extrabold text-slate-900">Traslado de inventario</h3>
                   <p className="mt-0.5 text-xs text-slate-500">Elige el producto y las ubicaciones.</p>
                 </div>
@@ -1726,7 +1726,7 @@ export default function InventarioPage() {
                 type="button"
                 onClick={() => setIsTransferModalOpen(false)}
                 aria-label="Cerrar traslado"
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1756,7 +1756,7 @@ export default function InventarioPage() {
                       <span className="block truncate text-xs font-extrabold text-slate-900">
                         {products.find((product) => product.id === transferProduct)?.name}
                       </span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span title={`Disponible en origen: ${getLocationStock(transferProduct, fromLoc)} ${products.find((product) => product.id === transferProduct)?.unit || ""}`} className="block truncate tabular-nums text-[11px] text-slate-500">
                         Disponible en origen: {getLocationStock(transferProduct, fromLoc)} {products.find((product) => product.id === transferProduct)?.unit}
                       </span>
                     </span>
@@ -1769,7 +1769,7 @@ export default function InventarioPage() {
                 {(!transferProduct || !products.find((product) => product.id === transferProduct)) && (
                   <span className="flex-1 text-xs font-semibold text-slate-500">Buscar producto con existencias</span>
                 )}
-                <span className="text-[11px] font-bold text-emerald-700">Elegir</span>
+                <span className="shrink-0 text-[11px] font-bold text-emerald-700">Elegir</span>
               </button>
             </div>
 
@@ -1785,7 +1785,7 @@ export default function InventarioPage() {
                 >
                   <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
                   <span className="flex-1 truncate">{locations.find((location) => location.id === fromLoc)?.name || "Elegir origen"}</span>
-                  <span className="text-[10px] font-extrabold text-emerald-700">Cambiar</span>
+                  <span className="shrink-0 text-[10px] font-extrabold text-emerald-700">Cambiar</span>
                 </button>
               </div>
               <div>
@@ -1799,7 +1799,7 @@ export default function InventarioPage() {
                 >
                   <MapPin className="h-4 w-4 shrink-0 text-sky-700" />
                   <span className="flex-1 truncate">{locations.find((location) => location.id === toLoc)?.name || "Elegir destino"}</span>
-                  <span className="text-[10px] font-extrabold text-emerald-700">Cambiar</span>
+                  <span className="shrink-0 text-[10px] font-extrabold text-emerald-700">Cambiar</span>
                 </button>
               </div>
             </div>
@@ -1819,12 +1819,12 @@ export default function InventarioPage() {
                 placeholder="Ej. 5.000"
                 value={transferQty}
                 onChange={(e) => setTransferQty(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono tabular-nums text-sm font-bold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
               {transferProduct && (
                 <p className="mt-1.5 text-[11px] text-slate-500">
                   Stock disponible en {locations.find((location) => location.id === fromLoc)?.name || "el origen"}:{" "}
-                  <span className="font-mono font-bold text-slate-700">
+                  <span title={`${getLocationStock(transferProduct, fromLoc)} ${products.find((product) => product.id === transferProduct)?.unit || ""}`} className="font-mono font-bold tabular-nums break-words text-slate-700">
                     {getLocationStock(transferProduct, fromLoc)} {products.find((product) => product.id === transferProduct)?.unit}
                   </span>
                 </p>
@@ -1865,7 +1865,7 @@ export default function InventarioPage() {
             className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white/80 bg-white shadow-2xl"
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200/70 bg-slate-50/80 p-5">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">
                   {entryPickerActive ? "Entrada" : "Traslado"}
                 </span>
@@ -1892,7 +1892,7 @@ export default function InventarioPage() {
                 type="button"
                 onClick={() => setTransferPicker(null)}
                 aria-label="Cerrar lista"
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1936,16 +1936,20 @@ export default function InventarioPage() {
                         : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"
                     }`}
                   >
-                    <MeatBadge iconId={product.iconId} size="sm" />
+                    <span className="shrink-0"><MeatBadge iconId={product.iconId} size="sm" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-extrabold text-slate-900">{product.name}</span>
-                      <span className="text-[10px] font-bold text-slate-400">{product.code}</span>
+                      <span title={product.name} className="block truncate text-xs font-extrabold text-slate-900">{product.name}</span>
+                      <span className="block truncate text-[10px] font-bold text-slate-400">{product.code}</span>
                     </span>
-                    <span className="text-right">
+                    <span className="min-w-0 max-w-[45%] text-right">
                       <span className="block text-[10px] uppercase tracking-wide text-slate-400">
                         {transferPicker === "entry-product" ? "Costo fijo" : "Disponible"}
                       </span>
-                      <span className="block font-mono text-xs font-bold text-emerald-700">
+                      <span title={transferPicker === "entry-product"
+                        ? product.cost
+                          ? formatCurrencyRD(Number(product.cost))
+                          : "Sin costo"
+                        : `${getLocationStock(product.id, fromLoc)} ${product.unit}`} className="block truncate font-mono tabular-nums text-xs font-bold text-emerald-700">
                         {transferPicker === "entry-product"
                           ? product.cost
                             ? formatCurrencyRD(Number(product.cost))
@@ -1977,11 +1981,11 @@ export default function InventarioPage() {
                     }}
                     className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-emerald-200 hover:bg-slate-50"
                   >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
                       <MapPin className="h-5 w-5" />
                     </span>
-                    <span className="flex-1 truncate text-sm font-bold text-slate-800">{location.name}</span>
-                    <span className="text-[10px] font-black uppercase tracking-wide text-emerald-700">
+                    <span title={location.name} className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800">{location.name}</span>
+                    <span className="shrink-0 text-[10px] font-black uppercase tracking-wide text-emerald-700">
                       {transferPicker === "entry-location"
                         ? location.id === entryLocation
                           ? "Seleccionada"

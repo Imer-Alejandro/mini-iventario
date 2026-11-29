@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Building2, CreditCard, DollarSign, Pencil, Plus, Search, Truck, X, Trash2, RotateCcw } from "lucide-react";
 import { formatCurrencyRD, sumLineTotals, validateAndParseAmount } from "@/lib/money";
 import { ArchiveConfirmModal } from "@/app/components/ArchiveConfirmModal";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 
 interface Supplier {
   id: string;
@@ -237,21 +238,21 @@ export default function SuppliersPage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-emerald-400">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-emerald-400">
             <Truck className="h-7 w-7" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-black tracking-tight text-slate-900">Proveedores y Deudas</h1>
             <p className="mt-1 text-sm text-slate-500">Cuentas por pagar, facturas y pagos trazables</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-right">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 max-w-full rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-right">
             <span className="block text-[10px] font-bold uppercase text-slate-400">Deuda total</span>
-            <span className="font-mono text-xl font-black text-rose-700">{formatCurrencyRD(totalDebt)}</span>
+            <AutoFitAmount value={formatCurrencyRD(totalDebt)} maxFontSize={20} minFontSize={11} className="font-black font-mono text-rose-700" />
           </div>
           <button type="button" onClick={() => openForm()} className="inline-flex items-center gap-2 rounded-xl bg-[#176b5d] px-4 py-3 text-xs font-bold text-white hover:bg-[#12584d]">
-            <Plus className="h-4 w-4" /> Nuevo proveedor
+            <Plus className="h-4 w-4 shrink-0" /> Nuevo proveedor
           </button>
         </div>
       </header>
@@ -272,10 +273,10 @@ export default function SuppliersPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-black text-slate-900">{supplier.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">{supplier.rnc || "Sin RNC"} · {supplier.phone || "Sin teléfono"}</p>
+                  <p title={`${supplier.rnc || "Sin RNC"} · ${supplier.phone || "Sin teléfono"}`} className="mt-1 truncate text-xs text-slate-500">{supplier.rnc || "Sin RNC"} · {supplier.phone || "Sin teléfono"}</p>
                 </div>
-                <div className="text-right">
-                  <p className="font-mono text-sm font-black text-rose-700">{formatCurrencyRD(supplier.balance)}</p>
+                <div className="min-w-0 max-w-[55%] text-right">
+                  <p title={formatCurrencyRD(supplier.balance)} className="truncate font-mono tabular-nums text-xs sm:text-sm font-black text-rose-700">{formatCurrencyRD(supplier.balance)}</p>
                   <span className={`mt-1 inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${supplier.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                     {supplier.status === "ACTIVE" ? "Activo" : "Inactivo"}
                   </span>
@@ -286,7 +287,7 @@ export default function SuppliersPage() {
                   Estado de cuenta
                 </button>
                 <button type="button" onClick={() => openForm(supplier)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">
-                  <Pencil className="h-3.5 w-3.5" /> Editar
+                  <Pencil className="h-3.5 w-3.5 shrink-0" /> Editar
                 </button>
                 <button
                   type="button"
@@ -310,34 +311,34 @@ export default function SuppliersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm" onClick={() => setSelected(null)}>
           <section role="dialog" aria-modal="true" aria-labelledby="supplier-statement-title" onClick={(event) => event.stopPropagation()} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
             <header className="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50 p-5">
-              <div>
-                <h2 id="supplier-statement-title" className="text-lg font-black text-slate-900">{selected.name}</h2>
+              <div className="min-w-0">
+                <h2 id="supplier-statement-title" className="break-words text-lg font-black text-slate-900">{selected.name}</h2>
                 <p className="text-sm text-slate-500">{getPaymentTermLabel(selected.paymentTerms)}</p>
               </div>
-              <button type="button" onClick={() => setSelected(null)} aria-label="Cerrar estado de cuenta" className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={() => setSelected(null)} aria-label="Cerrar estado de cuenta" className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700"><X className="h-5 w-5" /></button>
             </header>
             {error && <p role="alert" className="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-              <div>
+              <div className="min-w-0 max-w-full">
                 <p className="text-[10px] font-bold uppercase text-slate-400">Saldo pendiente</p>
-                <p className="font-mono text-2xl font-black text-rose-700">{formatCurrencyRD(selected.balance)}</p>
+                <AutoFitAmount value={formatCurrencyRD(selected.balance)} maxFontSize={24} minFontSize={12} className="font-black font-mono text-rose-700" />
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => { const supplier = selected; setSelected(null); openForm(supplier); }} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><Pencil className="h-4 w-4" /> Editar</button>
-                <button type="button" onClick={() => openMovement("FACTURA")} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white"><Building2 className="h-4 w-4" /> Registrar factura</button>
-                <button type="button" onClick={() => openMovement("PAGO")} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800"><DollarSign className="h-4 w-4" /> Registrar pago</button>
-                <button type="button" onClick={() => openMovement("AJUSTE")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><CreditCard className="h-4 w-4" /> Ajustar saldo</button>
+                <button type="button" onClick={() => { const supplier = selected; setSelected(null); openForm(supplier); }} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><Pencil className="h-4 w-4 shrink-0" /> Editar</button>
+                <button type="button" onClick={() => openMovement("FACTURA")} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white"><Building2 className="h-4 w-4 shrink-0" /> Registrar factura</button>
+                <button type="button" onClick={() => openMovement("PAGO")} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800"><DollarSign className="h-4 w-4 shrink-0" /> Registrar pago</button>
+                <button type="button" onClick={() => openMovement("AJUSTE")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><CreditCard className="h-4 w-4 shrink-0" /> Ajustar saldo</button>
               </div>
             </div>
             <div className="flex-1 space-y-2 overflow-y-auto p-5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Libro mayor de movimientos</h3>
               {ledger.map((entry) => (
                 <article key={entry.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-3">
-                  <div>
-                    <p className="text-sm font-bold text-slate-800">{entry.type}{entry.referenceId ? ` · ${entry.referenceId}` : ""}</p>
-                    <p className="text-xs text-slate-500">{entry.note || "Sin nota"} · {new Date(entry.createdAt).toLocaleString("es-DO")}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-bold text-slate-800">{entry.type}{entry.referenceId ? ` · ${entry.referenceId}` : ""}</p>
+                    <p className="break-words text-xs text-slate-500">{entry.note || "Sin nota"} · {new Date(entry.createdAt).toLocaleString("es-DO")}</p>
                   </div>
-                  <span className={`font-mono text-sm font-black ${entry.type === "PAGO" ? "text-emerald-700" : "text-rose-700"}`}>
+                  <span title={`${entry.type === "PAGO" ? "−" : "+"}${formatCurrencyRD(entry.amount)}`} className={`min-w-0 max-w-[45%] truncate text-right font-mono tabular-nums text-xs sm:text-sm font-black ${entry.type === "PAGO" ? "text-emerald-700" : "text-rose-700"}`}>
                     {entry.type === "PAGO" ? "−" : "+"}{formatCurrencyRD(entry.amount)}
                   </span>
                 </article>
@@ -416,7 +417,7 @@ export default function SuppliersPage() {
               {movementType === "PAGO" ? "Registrar pago" : movementType === "FACTURA" ? "Registrar factura" : "Ajustar saldo"}
             </h2>
             <label className="block space-y-1 text-sm font-semibold text-slate-700">Monto
-              <input required type="text" inputMode="decimal" value={movement.amount} onChange={(event) => setMovement((current) => ({ ...current, amount: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />
+              <input required type="text" inputMode="decimal" value={movement.amount} onChange={(event) => setMovement((current) => ({ ...current, amount: event.target.value }))} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 px-3 py-2.5 font-mono tabular-nums text-xs sm:text-sm" />
             </label>
             <label className="block space-y-1 text-sm font-semibold text-slate-700">Referencia
               <input value={movement.referenceId} onChange={(event) => setMovement((current) => ({ ...current, referenceId: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />

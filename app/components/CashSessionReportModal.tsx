@@ -181,11 +181,11 @@ export function CashSessionReportModal({
               ["Efectivo contado", report.countedAmount ?? "0.00"],
               ["Diferencia", report.difference ?? "0.00"],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">
                   {label}
                 </span>
-                <span className="mt-1 block font-mono text-sm font-black text-slate-900">
+                <span className="mt-1 block break-words font-mono text-xs font-black tabular-nums text-slate-900 sm:text-sm print:break-words print:whitespace-normal print:text-[11px]" title={formatCurrencyRD(value)}>
                   {formatCurrencyRD(value)}
                 </span>
               </div>
@@ -201,10 +201,10 @@ export function CashSessionReportModal({
                 {countedDenominations.map((denom) => (
                   <div
                     key={denom.value}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
                   >
-                    <span className="font-bold text-slate-700">{denom.label}</span>
-                    <span className="font-mono font-semibold text-slate-500">
+                    <span className="min-w-0 truncate font-bold text-slate-700" title={denom.label}>{denom.label}</span>
+                    <span className="shrink-0 font-mono font-semibold tabular-nums text-slate-500 print:whitespace-normal">
                       {breakdown[denom.value]} × {formatCurrencyRD(denom.value)}
                     </span>
                   </div>
@@ -230,24 +230,24 @@ export function CashSessionReportModal({
               </p>
             ) : (
               <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full text-left text-[11px]">
+                <table className="w-full min-w-0 table-fixed text-left text-[11px]">
                   <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500">
                     <tr>
-                      <th className="px-3 py-2">Hora</th>
-                      <th className="px-3 py-2">Movimiento</th>
+                      <th className="w-[4.5rem] px-3 py-2">Hora</th>
+                      <th className="w-[8.5rem] px-3 py-2">Movimiento</th>
                       <th className="px-3 py-2">Concepto</th>
-                      <th className="px-3 py-2 text-right">Monto</th>
+                      <th className="w-[7.5rem] px-3 py-2 text-right">Monto</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {movements.map((movement) => (
                       <tr key={`${movement.createdAt}-${movement.type}-${movement.amount}`}>
-                        <td className="px-3 py-2 font-mono text-slate-500">{formatTime(movement.createdAt)}</td>
-                        <td className="px-3 py-2 font-semibold text-slate-700">
+                        <td className="px-3 py-2 font-mono tabular-nums text-slate-500">{formatTime(movement.createdAt)}</td>
+                        <td className="px-3 py-2 font-semibold text-slate-700 print:whitespace-normal">
                           {MOVEMENT_LABELS[movement.type] || movement.type}
                         </td>
-                        <td className="px-3 py-2 text-slate-600">{movement.reason || "—"}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                        <td className="px-3 py-2 text-slate-600 break-words print:whitespace-normal">{movement.reason || "—"}</td>
+                        <td className="px-3 py-2 text-right font-mono font-bold tabular-nums text-slate-900 whitespace-nowrap print:whitespace-normal">
                           {movement.type === "RETIRO_MANUAL" ? "-" : "+"}
                           {formatCurrencyRD(movement.amount)}
                         </td>
@@ -273,18 +273,18 @@ export function CashSessionReportModal({
                   {sales.map((sale) => (
                     <div key={sale.number} className="rounded-xl border border-slate-200 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-slate-200 pb-2">
-                        <div className="text-[11px]">
+                        <div className="min-w-0 text-[11px]">
                           <span className="font-black text-slate-900">Venta #{sale.number}</span>
                           <span className="mx-1.5 text-slate-300">·</span>
                           <span className="font-semibold text-slate-600">{formatTime(sale.createdAt)}</span>
                           {sale.customerName && (
                             <>
                               <span className="mx-1.5 text-slate-300">·</span>
-                              <span className="font-semibold text-slate-600">{sale.customerName}</span>
+                              <span className="break-words font-semibold text-slate-600 print:whitespace-normal">{sale.customerName}</span>
                             </>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
                             {paymentLabel(sale.paymentType)}
                           </span>
@@ -298,7 +298,7 @@ export function CashSessionReportModal({
                               Anulada
                             </span>
                           )}
-                          <span className="font-mono text-xs font-black text-slate-900">
+                          <span className="font-mono text-xs font-black tabular-nums text-slate-900 whitespace-nowrap print:whitespace-normal">
                             {formatCurrencyRD(sale.total)}
                           </span>
                         </div>
@@ -307,13 +307,13 @@ export function CashSessionReportModal({
                         {sale.lines.map((line, index) => (
                           <div
                             key={`${line.productName}-${index}`}
-                            className="flex items-center justify-between gap-3 text-[11px] text-slate-600"
+                            className="flex items-start justify-between gap-3 text-[11px] text-slate-600"
                           >
-                            <span className="truncate font-medium text-slate-700">{line.productName}</span>
-                            <span className="shrink-0 font-mono text-slate-500">
+                            <span className="min-w-0 flex-1 break-words font-medium text-slate-700 print:whitespace-normal">{line.productName}</span>
+                            <span className="shrink-0 font-mono tabular-nums text-slate-500 whitespace-nowrap print:whitespace-normal">
                               {line.quantity} × {formatCurrencyRD(line.unitPrice)}
                             </span>
-                            <span className="shrink-0 font-mono font-bold text-slate-900">
+                            <span className="shrink-0 font-mono font-bold tabular-nums text-slate-900 whitespace-nowrap print:whitespace-normal">
                               {formatCurrencyRD(line.lineTotal)}
                             </span>
                           </div>

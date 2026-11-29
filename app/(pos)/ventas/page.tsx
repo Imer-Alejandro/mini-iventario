@@ -25,6 +25,7 @@ import {
   sumLineTotals,
   sumQuantities,
 } from "@/lib/money";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 import { WeightInputModal } from "@/app/components/WeightInputModal";
 import { PaymentModal } from "@/app/components/PaymentModal";
 import { ThermalTicketModal } from "@/app/components/ThermalTicketModal";
@@ -575,13 +576,15 @@ export default function PosVentasPage() {
                           isCriticalStock ? "bg-rose-500" : isLowStock ? "bg-amber-500" : "bg-emerald-500"
                         }`}
                       />
-                      <span className="truncate">{stockLabel}</span>
+                      <span className="truncate tabular-nums">{stockLabel}</span>
                     </span>
                   </div>
 
                   {/* Icono cárnico y nombre */}
-                  <div className="flex items-center gap-3">
-                    <MeatBadge iconId={p.iconId} size="md" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="shrink-0">
+                      <MeatBadge iconId={p.iconId} size="md" />
+                    </span>
                     <h4 className="min-w-0 line-clamp-2 text-xs font-black leading-snug text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-sm">
                       {p.name}
                     </h4>
@@ -590,7 +593,10 @@ export default function PosVentasPage() {
                   {/* Precio y acción */}
                   <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100/80 pt-3">
                     <div className="min-w-0">
-                      <span className="block truncate font-mono text-sm font-black text-[#0B192C] sm:text-base">
+                      <span
+                        className="block min-w-0 max-w-full truncate font-mono text-sm font-black tabular-nums text-[#0B192C] sm:text-base"
+                        title={formatCurrencyRD(p.price)}
+                      >
                         {formatCurrencyRD(p.price)}
                       </span>
                       <span className="text-[10px] font-bold text-slate-400">por {p.unit}</span>
@@ -660,34 +666,44 @@ export default function PosVentasPage() {
                   className="bg-white/80 rounded-2xl p-3 border border-slate-200/70 shadow-xs flex items-center justify-between gap-2.5 transition-all hover:bg-white"
                 >
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <MeatBadge iconId={line.iconId} size="sm" />
+                    <span className="shrink-0">
+                      <MeatBadge iconId={line.iconId} size="sm" />
+                    </span>
                     <div className="flex-1 min-w-0">
                       <span className="font-extrabold text-slate-900 text-xs block truncate leading-tight">
                         {line.name}
                       </span>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                      <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                         <button
                           type="button"
                           onClick={() => handleEditCartLine(line, idx)}
-                          className="font-mono font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded hover:bg-emerald-100 transition-colors cursor-pointer"
-                          title="Haga clic para cambiar peso"
+                          className="min-w-0 max-w-full truncate font-mono font-bold tabular-nums text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded hover:bg-emerald-100 transition-colors cursor-pointer"
+                          title={`${line.quantity} ${line.unit} — Haga clic para cambiar peso`}
                         >
                           {line.quantity} {line.unit} ✎
                         </button>
-                        <span>×</span>
-                        <span className="font-mono font-semibold">{formatCurrencyRD(line.unitPrice)}</span>
+                        <span className="shrink-0">×</span>
+                        <span
+                          className="min-w-0 max-w-[7rem] truncate font-mono font-semibold tabular-nums"
+                          title={formatCurrencyRD(line.unitPrice)}
+                        >
+                          {formatCurrencyRD(line.unitPrice)}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-black font-mono text-slate-900 text-sm">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="min-w-0 max-w-[8rem] truncate text-right font-black font-mono text-xs tabular-nums text-slate-900 sm:text-sm"
+                      title={formatCurrencyRD(line.lineTotal)}
+                    >
                       {formatCurrencyRD(line.lineTotal)}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveLine(idx)}
-                      className="w-7 h-7 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-7 h-7 shrink-0 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
                       title="Eliminar del ticket"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -716,7 +732,7 @@ export default function PosVentasPage() {
               aria-expanded={isCustomerModalOpen}
               className="w-full p-3 bg-white/90 border border-slate-200/80 rounded-2xl text-left shadow-xs hover:bg-white hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 transition-all cursor-pointer"
             >
-              <span className="flex items-center gap-3">
+              <span className="flex min-w-0 items-center gap-3">
                 <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${
                   selectedCustomer ? "bg-[#0B192C] text-white" : "bg-slate-100 text-slate-500"
                 }`}>
@@ -732,14 +748,19 @@ export default function PosVentasPage() {
                       : "Venta rápida / contado"}
                   </span>
                 </span>
-                <span className="hidden sm:flex items-center gap-2">
+                <span className="hidden min-w-0 items-center gap-2 sm:flex">
                   {selectedCustomer && (
-                    <span className="text-[10px] font-black text-amber-800 bg-amber-100/70 px-2 py-1 rounded-full border border-amber-200">
-                      Deuda: {formatCurrencyRD(selectedCustomer.balance)}
+                    <span className="min-w-0 max-w-[10rem] rounded-full border border-amber-200 bg-amber-100/70 px-2 py-1 text-[10px] font-black text-amber-800">
+                      <AutoFitAmount
+                        value={`Deuda: ${formatCurrencyRD(selectedCustomer.balance)}`}
+                        maxFontSize={10}
+                        minFontSize={8}
+                        className="font-black text-amber-800"
+                      />
                     </span>
                   )}
-                  <span className="text-[11px] font-extrabold text-emerald-700">Cambiar</span>
-                  <ArrowRight className="w-4 h-4 text-slate-400" />
+                  <span className="shrink-0 text-[11px] font-extrabold text-emerald-700">Cambiar</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 text-slate-400" />
                 </span>
               </span>
             </button>
@@ -748,19 +769,29 @@ export default function PosVentasPage() {
           {/* Desglose Financiero & Botón de Cobro (Olive POS / Bitepoint) */}
           <div className="sticky bottom-0 z-10 shrink-0 space-y-3 border-t border-slate-200/70 bg-white/95 p-3.5 backdrop-blur-sm sm:p-4 lg:static">
             <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-slate-500">
-                <span>Subtotal</span>
-                <span className="font-mono font-semibold">{formatCurrencyRD(subtotalAmount)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>ITBIS (0% exento en carnes frescas)</span>
-                <span className="font-mono font-semibold">RD$ 0.00</span>
-              </div>
-              <div className="flex justify-between items-baseline pt-2.5 border-t border-slate-200/80">
-                <span className="text-base font-black text-slate-900 tracking-tight">TOTAL</span>
-                <span className="text-3xl font-black font-mono text-[#0B192C] tracking-tight">
-                  {formatCurrencyRD(totalAmount)}
+              <div className="flex min-w-0 justify-between gap-2 text-slate-500">
+                <span className="min-w-0 truncate">Subtotal</span>
+                <span
+                  className="min-w-0 max-w-[9rem] truncate text-right font-mono font-semibold tabular-nums"
+                  title={formatCurrencyRD(subtotalAmount)}
+                >
+                  {formatCurrencyRD(subtotalAmount)}
                 </span>
+              </div>
+              <div className="flex min-w-0 justify-between gap-2 text-slate-500">
+                <span className="min-w-0 truncate">ITBIS (0% exento en carnes frescas)</span>
+                <span className="shrink-0 font-mono font-semibold tabular-nums">RD$ 0.00</span>
+              </div>
+              <div className="flex min-w-0 items-baseline justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+                <span className="shrink-0 text-base font-black tracking-tight text-slate-900">TOTAL</span>
+                <div className="min-w-0 flex-1 text-right">
+                  <AutoFitAmount
+                    value={formatCurrencyRD(totalAmount)}
+                    maxFontSize={30}
+                    minFontSize={16}
+                    className="font-black font-mono text-[#0B192C] tracking-tight"
+                  />
+                </div>
               </div>
             </div>
 
@@ -772,9 +803,14 @@ export default function PosVentasPage() {
               title={cashOpen === false ? "Abra un turno de caja para poder cobrar" : undefined}
               className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-30 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2.5 text-base sm:text-lg uppercase tracking-wide cursor-pointer"
             >
-              <Banknote className="w-6 h-6 stroke-[2.5]" />
-              <span>COBRAR {formatCurrencyRD(totalAmount)}</span>
-              <span className="text-xs bg-white/20 px-2 py-0.5 rounded-lg ml-1 font-mono">F2</span>
+              <Banknote className="w-6 h-6 shrink-0 stroke-[2.5]" />
+              <span
+                className="min-w-0 truncate tabular-nums"
+                title={formatCurrencyRD(totalAmount)}
+              >
+                COBRAR {formatCurrencyRD(totalAmount)}
+              </span>
+              <span className="ml-1 shrink-0 rounded-lg bg-white/20 px-2 py-0.5 font-mono text-xs">F2</span>
             </button>
           </div>
         </div>
@@ -886,21 +922,27 @@ export default function PosVentasPage() {
                           {[customer.documentId, customer.phone].filter(Boolean).join(" · ") || "Cliente registrado"}
                         </span>
                       </span>
-                      <span className="hidden sm:flex gap-3 shrink-0">
-                        <span className="text-right">
-                          <span className="block text-[10px] uppercase tracking-wide font-bold text-slate-400">Deuda</span>
-                          <span className="block text-xs font-mono font-bold text-amber-700">
+                      <span className="hidden min-w-0 gap-3 sm:flex">
+                        <span className="min-w-0 text-right">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Deuda</span>
+                          <span
+                            className="block max-w-[7rem] truncate text-xs font-mono font-bold tabular-nums text-amber-700"
+                            title={formatCurrencyRD(customer.balance)}
+                          >
                             {formatCurrencyRD(customer.balance)}
                           </span>
                         </span>
-                        <span className="text-right">
-                          <span className="block text-[10px] uppercase tracking-wide font-bold text-slate-400">Límite</span>
-                          <span className="block text-xs font-mono font-bold text-slate-700">
+                        <span className="min-w-0 text-right">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Límite</span>
+                          <span
+                            className="block max-w-[7rem] truncate text-xs font-mono font-bold tabular-nums text-slate-700"
+                            title={formatCurrencyRD(customer.creditLimit)}
+                          >
                             {formatCurrencyRD(customer.creditLimit)}
                           </span>
                         </span>
                       </span>
-                      <span className={`text-[10px] font-black uppercase tracking-wide ${
+                      <span className={`shrink-0 text-[10px] font-black uppercase tracking-wide ${
                         isSelected ? "text-emerald-700" : "text-slate-400"
                       }`}>
                         {isSelected ? "Actual" : "Elegir"}

@@ -591,7 +591,7 @@ export function NotificationCenter({ userId, canReceiveStockPush }: Notification
                             <time className="text-[10px] text-slate-400">{new Date(notification.createdAt).toLocaleString("es-DO")}</time>
                           </div>
                           <p className="mt-1 break-words text-xs leading-relaxed text-slate-600">{notification.message}</p>
-                          {notification.operationPath && <p className="mt-1 font-mono text-[10px] text-slate-400">{notification.operationPath}</p>}
+                          {notification.operationPath && <p className="mt-1 break-all font-mono text-[10px] text-slate-400">{notification.operationPath}</p>}
                         </div>
                         <button
                           type="button"

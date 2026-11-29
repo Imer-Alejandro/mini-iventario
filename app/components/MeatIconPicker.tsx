@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import {
   DEFAULT_MEAT_ICON_ID,
@@ -75,11 +75,9 @@ export function MeatIconPickerModal({
 }: MeatIconPickerModalProps) {
   const [filterCat, setFilterCat] = useState<"ALL" | MeatIconCategory>("ALL");
   const [query, setQuery] = useState("");
+  // El modal se monta con `key={product.id}` desde el inventario: al cambiar de
+  // producto se reinicia este estado sin necesidad de sincronizarlo en un effect.
   const [draftId, setDraftId] = useState(selectedIconId || DEFAULT_MEAT_ICON_ID);
-
-  useEffect(() => {
-    setDraftId(selectedIconId || DEFAULT_MEAT_ICON_ID);
-  }, [selectedIconId]);
 
   const filteredIcons = useMemo(() => {
     const term = query.trim().toLowerCase();

@@ -54,7 +54,7 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 shrink-0 rounded-full text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -73,24 +73,24 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
             </div>
 
             {/* Metadatos de la Venta */}
-            <div className="text-[11px] space-y-0.5 border-b border-dashed border-slate-300 pb-2">
-              <div className="flex justify-between">
-                <span>TICKET #:</span>
-                <span className="font-black text-slate-900">{sale.number}</span>
+            <div className="space-y-0.5 border-b border-dashed border-slate-300 pb-2 text-[11px]">
+              <div className="flex min-w-0 justify-between gap-2">
+                <span className="shrink-0">TICKET #:</span>
+                <span className="min-w-0 break-words text-right font-black tabular-nums text-slate-900">{sale.number}</span>
               </div>
-              <div className="flex justify-between">
-                <span>FECHA:</span>
-                <span>{saleDate}</span>
+              <div className="flex min-w-0 justify-between gap-2">
+                <span className="shrink-0">FECHA:</span>
+                <span className="min-w-0 break-words text-right tabular-nums">{saleDate}</span>
               </div>
               {customerName && (
-                <div className="flex justify-between">
-                  <span>CLIENTE:</span>
-                  <span className="font-bold truncate max-w-[180px]">{customerName}</span>
+                <div className="flex min-w-0 justify-between gap-2">
+                  <span className="shrink-0">CLIENTE:</span>
+                  <span className="min-w-0 max-w-[70%] break-words text-right font-bold">{customerName}</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span>CONDICIÓN:</span>
-                <span className="font-bold text-emerald-800">{sale.paymentType}</span>
+              <div className="flex min-w-0 justify-between gap-2">
+                <span className="shrink-0">CONDICIÓN:</span>
+                <span className="min-w-0 break-words text-right font-bold text-emerald-800">{sale.paymentType}</span>
               </div>
             </div>
 
@@ -102,13 +102,15 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
               </div>
               {sale.lines.map((l, i) => (
                 <div key={i} className="text-[11px]">
-                  <div className="font-bold text-slate-900">{l.productName}</div>
-                  <div className="flex justify-between text-slate-600 text-[10px]">
-                    <span>
+                  <div className="break-words font-bold text-slate-900">{l.productName}</div>
+                  <div className="flex min-w-0 justify-between gap-2 text-[10px] leading-tight text-slate-600">
+                    <span className="min-w-0 break-words tabular-nums">
                       {l.quantity}{l.unit ? ` ${l.unit}` : ""} × {formatCurrencyRD(l.unitPrice)}
                       {l.unit ? `/${l.unit}` : ""}
                     </span>
-                    <span className="font-bold text-slate-900">{formatCurrencyRD(l.lineTotal)}</span>
+                    <span className="min-w-0 max-w-[45%] break-words text-right font-bold tabular-nums text-slate-900">
+                      {formatCurrencyRD(l.lineTotal)}
+                    </span>
                   </div>
                 </div>
               ))}
@@ -116,29 +118,37 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
 
             {/* Totales y Liquidación */}
             <div className="space-y-1 pt-1 text-[11px]">
-              <div className="flex justify-between text-slate-600">
-                <span>SUBTOTAL:</span>
-                <span>{formatCurrencyRD(sale.total)}</span>
+              <div className="flex min-w-0 justify-between gap-2 text-slate-600">
+                <span className="shrink-0">SUBTOTAL:</span>
+                <span className="min-w-0 break-words text-right font-mono tabular-nums leading-tight">
+                  {formatCurrencyRD(sale.total)}
+                </span>
               </div>
-              <div className="flex justify-between text-slate-500 text-[10px]">
-                <span>ITBIS (0% tasa cero en carnes):</span>
-                <span>RD$ 0.00</span>
+              <div className="flex min-w-0 justify-between gap-2 text-[10px] text-slate-500">
+                <span className="min-w-0 break-words pr-2">ITBIS (0% tasa cero en carnes):</span>
+                <span className="shrink-0 font-mono tabular-nums">RD$ 0.00</span>
               </div>
-              <div className="flex justify-between text-sm font-black text-slate-900 pt-1.5 border-t border-slate-300">
-                <span>TOTAL:</span>
-                <span>{formatCurrencyRD(sale.total)}</span>
+              <div className="flex min-w-0 justify-between gap-2 border-t border-slate-300 pt-1.5 font-black text-slate-900">
+                <span className="shrink-0">TOTAL:</span>
+                <span className="min-w-0 max-w-[55%] break-words text-right font-mono text-xs tabular-nums leading-tight sm:text-sm">
+                  {formatCurrencyRD(sale.total)}
+                </span>
               </div>
 
               {sale.paidAmount && (
-                <div className="flex justify-between text-slate-600 pt-1">
-                  <span>PAGÓ CON:</span>
-                  <span>{formatCurrencyRD(sale.paidAmount)}</span>
+                <div className="flex min-w-0 justify-between gap-2 pt-1 text-slate-600">
+                  <span className="shrink-0">PAGÓ CON:</span>
+                  <span className="min-w-0 break-words text-right font-mono tabular-nums leading-tight">
+                    {formatCurrencyRD(sale.paidAmount)}
+                  </span>
                 </div>
               )}
               {sale.changeAmount && (
-                <div className="flex justify-between text-emerald-800 font-bold">
-                  <span>DEVUELTA / CAMBIO:</span>
-                  <span>{formatCurrencyRD(sale.changeAmount)}</span>
+                <div className="flex min-w-0 justify-between gap-2 font-bold text-emerald-800">
+                  <span className="shrink-0">DEVUELTA / CAMBIO:</span>
+                  <span className="min-w-0 break-words text-right font-mono tabular-nums leading-tight">
+                    {formatCurrencyRD(sale.changeAmount)}
+                  </span>
                 </div>
               )}
             </div>
@@ -160,14 +170,14 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
             onClick={handlePrint}
             className="flex-1 py-3.5 bg-[#0B192C] hover:bg-[#182C44] text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer text-xs sm:text-sm"
           >
-            <Printer className="w-4 h-4 text-emerald-400" />
+            <Printer className="w-4 h-4 shrink-0 text-emerald-400" />
             Imprimir Ticket Térmico
           </button>
           <button
             onClick={onClose}
             className="px-5 py-3.5 border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-2xl transition-all cursor-pointer text-xs sm:text-sm flex items-center gap-1.5"
           >
-            <PlusCircle className="w-4 h-4 text-slate-500" />
+            <PlusCircle className="w-4 h-4 shrink-0 text-slate-500" />
             Nueva Venta
           </button>
         </div>

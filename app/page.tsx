@@ -15,6 +15,7 @@ import {
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
+import { AutoFitAmount } from "@/app/components/AutoFitAmount";
 import { formatCurrencyRD } from "@/lib/money";
 
 interface DashboardData {
@@ -117,41 +118,49 @@ export default function DashboardPage() {
       {/* Tarjetas Principales de KPIs Financieros 360° (Glass Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Ventas del Día */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="min-w-0 text-xs font-semibold text-slate-500">
               Ventas de hoy
             </span>
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100/80 text-emerald-800 flex items-center justify-center shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100/80 text-emerald-800 shadow-xs">
               <TrendingUp className="w-5 h-5" />
             </div>
           </div>
-          <div>
-            <span className="block font-mono text-2xl font-semibold tracking-tight text-[#0B192C] sm:text-3xl">
-              {metrics ? formatCurrencyRD(metrics.salesTotal) : "..."}
-            </span>
-            <div className="flex items-center gap-2 mt-2 text-xs text-slate-500 font-medium">
+          <div className="min-w-0">
+            <AutoFitAmount
+              value={metrics ? formatCurrencyRD(metrics.salesTotal) : "..."}
+              maxFontSize={30}
+              minFontSize={16}
+              className="font-mono font-semibold tracking-tight text-[#0B192C]"
+            />
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-slate-500">
               <span className="font-semibold text-slate-700">{metrics?.salesCount || 0} ventas</span>
               <span>·</span>
-              <span>Ticket prom: {metrics ? formatCurrencyRD(metrics.avgTicket) : "..."}</span>
+              <span className="min-w-0 max-w-full truncate tabular-nums" title={metrics ? formatCurrencyRD(metrics.avgTicket) : "..."}>
+                Ticket prom: {metrics ? formatCurrencyRD(metrics.avgTicket) : "..."}
+              </span>
             </div>
           </div>
         </div>
 
         {/* KPI 2: Margen Real Estimado */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="min-w-0 text-xs font-semibold text-slate-500">
               Utilidad bruta estimada
             </span>
-            <div className="w-10 h-10 rounded-2xl bg-blue-100/80 text-blue-800 flex items-center justify-center shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-100/80 text-blue-800 shadow-xs">
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div>
-            <span className="block font-mono text-2xl font-semibold tracking-tight text-emerald-700 sm:text-3xl">
-              {metrics ? formatCurrencyRD(metrics.estimatedGrossProfit) : "..."}
-            </span>
+          <div className="min-w-0">
+            <AutoFitAmount
+              value={metrics ? formatCurrencyRD(metrics.estimatedGrossProfit) : "..."}
+              maxFontSize={30}
+              minFontSize={16}
+              className="font-mono font-semibold tracking-tight text-emerald-700"
+            />
             <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
               <span>Margen comercial: {metrics?.profitMarginPct || "0"}%</span>
             </div>
@@ -159,24 +168,27 @@ export default function DashboardPage() {
         </div>
 
         {/* KPI 3: Efectivo en Caja Abierta */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="min-w-0 text-xs font-semibold text-slate-500">
               Efectivo esperado
             </span>
-            <div className="w-10 h-10 rounded-2xl bg-teal-100/80 text-teal-800 flex items-center justify-center shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-teal-100/80 text-teal-800 shadow-xs">
               <Wallet className="w-5 h-5" />
             </div>
           </div>
-          <div>
-            <span className="block font-mono text-2xl font-semibold tracking-tight text-[#0B192C] sm:text-3xl">
-              {metrics ? formatCurrencyRD(metrics.activeCashExpected) : "..."}
-            </span>
-            <div className="flex items-center justify-between mt-2">
-              <span className={`text-[11px] font-semibold ${metrics?.isCashOpen ? "text-emerald-700" : "text-amber-700"}`}>
+          <div className="min-w-0">
+            <AutoFitAmount
+              value={metrics ? formatCurrencyRD(metrics.activeCashExpected) : "..."}
+              maxFontSize={30}
+              minFontSize={16}
+              className="font-mono font-semibold tracking-tight text-[#0B192C]"
+            />
+            <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
+              <span className={`min-w-0 truncate text-[11px] font-semibold ${metrics?.isCashOpen ? "text-emerald-700" : "text-amber-700"}`}>
                 {metrics?.isCashOpen ? `Turno Abierto #${metrics.cashSessionNumber}` : "Caja Cerrada"}
               </span>
-              <Link href="/caja" className="text-xs font-black text-slate-600 hover:text-emerald-700 flex items-center gap-0.5">
+              <Link href="/caja" className="flex shrink-0 items-center gap-0.5 text-xs font-black text-slate-600 hover:text-emerald-700">
                 Arqueo →
               </Link>
             </div>
@@ -184,22 +196,25 @@ export default function DashboardPage() {
         </div>
 
         {/* KPI 4: Cartera por Cobrar */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="min-w-0 text-xs font-semibold text-slate-500">
               Cuentas por cobrar
             </span>
-            <div className="w-10 h-10 rounded-2xl bg-amber-100/80 text-amber-800 flex items-center justify-center shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100/80 text-amber-800 shadow-xs">
               <Users className="w-5 h-5" />
             </div>
           </div>
-          <div>
-            <span className="block font-mono text-2xl font-semibold tracking-tight text-rose-700 sm:text-3xl">
-              {metrics ? formatCurrencyRD(metrics.totalDebtOwed) : "..."}
-            </span>
-            <div className="flex items-center justify-between mt-2 text-xs text-slate-500 font-medium">
-              <span className="font-bold">{metrics?.debtorsCount || 0} clientes deudores</span>
-              <Link href="/clientes" className="font-black text-slate-600 hover:text-emerald-700 flex items-center gap-0.5">
+          <div className="min-w-0">
+            <AutoFitAmount
+              value={metrics ? formatCurrencyRD(metrics.totalDebtOwed) : "..."}
+              maxFontSize={30}
+              minFontSize={16}
+              className="font-mono font-semibold tracking-tight text-rose-700"
+            />
+            <div className="mt-2 flex min-w-0 items-center justify-between gap-2 text-xs font-medium text-slate-500">
+              <span className="min-w-0 truncate font-bold">{metrics?.debtorsCount || 0} clientes deudores</span>
+              <Link href="/clientes" className="flex shrink-0 items-center gap-0.5 font-black text-slate-600 hover:text-emerald-700">
                 Cobrar →
               </Link>
             </div>
@@ -311,27 +326,32 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/80 border border-slate-200/70 text-xs">
-                <span className="font-bold text-slate-600">Ventas al Contado (Efectivo)</span>
-                <span className="font-black font-mono text-emerald-700">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white/80 p-3 text-xs">
+                <span className="min-w-0 font-bold text-slate-600">Ventas al Contado (Efectivo)</span>
+                <span className="shrink-0 max-w-[45%] truncate text-right font-black font-mono tabular-nums text-emerald-700" title={metrics ? `+${formatCurrencyRD(metrics.cashSalesTotal)}` : "..."}>
                   +{metrics ? formatCurrencyRD(metrics.cashSalesTotal) : "..."}
                 </span>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/80 border border-slate-200/70 text-xs">
-                <span className="font-bold text-slate-600">Ventas a Crédito (Cuentas Corrientes)</span>
-                <span className="font-black font-mono text-amber-700">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white/80 p-3 text-xs">
+                <span className="min-w-0 font-bold text-slate-600">Ventas a Crédito (Cuentas Corrientes)</span>
+                <span className="shrink-0 max-w-[45%] truncate text-right font-black font-mono tabular-nums text-amber-700" title={metrics ? `+${formatCurrencyRD(metrics.creditSalesTotal)}` : "..."}>
                   +{metrics ? formatCurrencyRD(metrics.creditSalesTotal) : "..."}
                 </span>
               </div>
 
               {/* Caja LUMINOSA de Efectivo Físico Esperado (NO FONDO NEGRO) */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 via-white to-slate-50 border-2 border-emerald-500/30 text-xs shadow-xs">
-                <div>
-                  <span className="font-black text-slate-900 block text-xs">Efectivo Físico Esperado en Gaveta</span>
-                  <span className="text-[11px] text-slate-500 font-medium">Monto requerido para validar en el arqueo</span>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-r from-emerald-50/80 via-white to-slate-50 p-4 text-xs shadow-xs">
+                <div className="min-w-0">
+                  <span className="block text-xs font-black text-slate-900">Efectivo Físico Esperado en Gaveta</span>
+                  <span className="text-[11px] font-medium text-slate-500">Monto requerido para validar en el arqueo</span>
                 </div>
-                <span className="text-xl sm:text-2xl font-black font-mono text-emerald-800">
-                  {metrics ? formatCurrencyRD(metrics.activeCashExpected) : "..."}
+                <span className="min-w-0 max-w-[45%]">
+                  <AutoFitAmount
+                    value={metrics ? formatCurrencyRD(metrics.activeCashExpected) : "..."}
+                    maxFontSize={24}
+                    minFontSize={14}
+                    className="text-right font-black font-mono text-emerald-800"
+                  />
                 </span>
               </div>
             </div>
@@ -369,9 +389,9 @@ export default function DashboardPage() {
 
                   return (
                     <div key={idx} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-bold">
-                        <span className="text-slate-800">{cat.name}</span>
-                        <span className="font-mono text-slate-900">{formatCurrencyRD(cat.total)}</span>
+                      <div className="flex items-center justify-between gap-3 text-xs font-bold">
+                        <span className="min-w-0 truncate text-slate-800" title={cat.name}>{cat.name}</span>
+                        <span className="shrink-0 max-w-[45%] truncate font-mono tabular-nums text-slate-900" title={formatCurrencyRD(cat.total)}>{formatCurrencyRD(cat.total)}</span>
                       </div>
                       <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                         <div
@@ -435,8 +455,8 @@ export default function DashboardPage() {
                           {sale.paymentType}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-black font-mono text-slate-900">
-                        {formatCurrencyRD(sale.total)}
+                      <td className="max-w-[9rem] px-3 py-2.5 text-right font-black font-mono tabular-nums text-slate-900">
+                        <span className="block truncate" title={formatCurrencyRD(sale.total)}>{formatCurrencyRD(sale.total)}</span>
                       </td>
                     </tr>
                   ))}
@@ -467,17 +487,17 @@ export default function DashboardPage() {
               {data.alerts.slice(0, 3).map((al) => (
                 <div
                   key={al.productId}
-                  className="p-3 rounded-2xl bg-white/80 border border-slate-200/80 flex items-center justify-between text-xs shadow-xs"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-xs shadow-xs"
                 >
-                  <div>
-                    <span className="font-bold text-slate-900 block">{al.productName}</span>
-                    <span className="text-[11px] text-rose-600 font-bold font-mono">
+                  <div className="min-w-0">
+                    <span className="block truncate font-bold text-slate-900" title={al.productName}>{al.productName}</span>
+                    <span className="block truncate font-mono text-[11px] font-bold tabular-nums text-rose-600" title={`Quedan ${al.currentStock} kg (Mín: ${al.minStock} kg)`}>
                       Quedan {al.currentStock} kg (Mín: {al.minStock} kg)
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Pedir</span>
-                    <span className="font-black font-mono text-emerald-700">+{al.suggestedQty} kg</span>
+                  <div className="shrink-0 text-right">
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Pedir</span>
+                    <span className="block max-w-[5.5rem] truncate font-black font-mono tabular-nums text-emerald-700" title={`+${al.suggestedQty} kg`}>+{al.suggestedQty} kg</span>
                   </div>
                 </div>
               ))}
@@ -506,10 +526,10 @@ export default function DashboardPage() {
                     {index + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold text-slate-800">{product.name}</span>
-                    <span className="text-[11px] text-slate-500">{product.quantity} {product.unit}</span>
+                    <span className="block truncate text-xs font-semibold text-slate-800" title={product.name}>{product.name}</span>
+                    <span className="block truncate text-[11px] tabular-nums text-slate-500" title={`${product.quantity} ${product.unit}`}>{product.quantity} {product.unit}</span>
                   </span>
-                  <span className="font-mono text-xs font-semibold text-slate-800">{formatCurrencyRD(product.total)}</span>
+                  <span className="shrink-0 max-w-[40%] truncate font-mono text-xs font-semibold tabular-nums text-slate-800" title={formatCurrencyRD(product.total)}>{formatCurrencyRD(product.total)}</span>
                 </div>
               ))}
             </div>
