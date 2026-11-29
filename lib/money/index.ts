@@ -74,6 +74,59 @@ export function sumQuantities(quantities: string[], allowsDecimals = true): stri
 }
 
 /**
+ * Factor exacto definido para la conversión comercial de libras a kilogramos.
+ */
+export const KG_PER_LB = new Decimal("0.45359237");
+
+/**
+ * Convierte la cantidad capturada por el cajero a la unidad en que se almacena
+ * y se cobra el producto. En carnicería el stock y el precio están en kg; si el
+ * cajero pesa en libras, se normaliza a kg con 3 decimales (gramos) antes de
+ * calcular el importe y antes de descontar inventario, para que ambos usen la
+ * misma cantidad exacta.
+ */
+export function convertQuantityToProductUnit(
+  quantity: string,
+  fromUnit: string,
+  productUnit: string,
+): { quantity: string; unit: string } {
+  const parsed = validateAndParseQty(quantity, true);
+  const from = fromUnit.trim().toLowerCase();
+  const target = productUnit.trim().toLowerCase();
+
+  if (from === target) {
+    return { quantity: parsed.toFixed(3), unit: productUnit };
+  }
+
+  if (from === "lb" && target === "kg") {
+    return {
+      quantity: parsed.mul(KG_PER_LB).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toFixed(3),
+      unit: productUnit,
+    };
+  }
+
+  if (from === "kg" && target === "lb") {
+    return {
+      quantity: parsed.div(KG_PER_LB).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toFixed(3),
+      unit: productUnit,
+    };
+  }
+
+  throw new Error(`No se puede convertir de ${fromUnit} a ${productUnit} para este producto`);
+}
+
+/**
+ * Equivalencia informativa para mostrar al cajero cuántas libras representa un
+ * stock dado en kg. No se usa para cálculos monetarios.
+ */
+export function formatKgAsLbs(quantity: string): string {
+  return new Decimal(quantity)
+    .div(KG_PER_LB)
+    .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
+    .toFixed(3);
+}
+
+/**
  * Valida y parsea un precio unitario DECIMAL(14,4)
  */
 export function validateAndParsePrice(raw: string): Decimal {

@@ -564,6 +564,25 @@ async function runDomainServiceTests() {
   }
   assert("Rechaza traslados hacia ubicaciones inactivas", inactiveTransferRejected);
 
+  // -------------------------------------------------------------
+  // TEST 10: Conversión lb -> kg antes de cobrar y descontar stock
+  // -------------------------------------------------------------
+  console.log("\n[GRUPO 10: CONVERSIÓN DE UNIDADES EN EL POS]");
+  const poundsSale = await createSale({
+    paymentType: "CONTADO",
+    paymentMethod: "EFECTIVO",
+    userId: "user-cajero-1",
+    clientOpId: "b8a97e2f-5182-4fa1-82d2-837190ad3124",
+    lines: [{ productId: "prod-res-02", quantity: "2.000", unit: "lb", unitPrice: "320.00" }],
+  });
+  assert("2.000 lb se cobran como 0.907 kg (RD$ 290.24)", poundsSale.total === "290.24", `Total: ${poundsSale.total}`);
+  assert("La línea vendida queda registrada en kg", poundsSale.lines[0].quantity === "0.907", `Cantidad: ${poundsSale.lines[0].quantity}`);
+  assert(
+    "El stock se descuenta en kg, no en libras",
+    store.getProductById("prod-res-02")?.currentStock === "16.343",
+    `Stock: ${store.getProductById("prod-res-02")?.currentStock}`,
+  );
+
 
   console.log("\n=================================================================");
   console.log(` RESUMEN DE PRUEBAS: ${passed} pasados, ${failed} fallidos.`);

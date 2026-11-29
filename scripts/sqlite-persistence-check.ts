@@ -6,6 +6,7 @@ import { openCashSession, recordCashMovement, closeCashSession, getCashSessionRe
 import { registerCustomerPayment } from "../server/services/credit.service";
 import { recordInventoryMovement } from "../server/services/inventory.service";
 import { createSale } from "../server/services/sales.service";
+import { recordSupplierLedgerMovement } from "../server/services/supplier.service";
 import { POST as createCategory } from "../app/api/categories/route";
 import { POST as createProduct } from "../app/api/products/route";
 
@@ -323,6 +324,42 @@ async function verifyCashLifecycle() {
   assert.equal(finalClosed.denominationBreakdown?.["100.00"], 3);
 }
 
+async function verifySupplierPaymentsOffCash() {
+  const supplier = await prisma.supplier.create({
+    data: { name: `Proveedor prueba ${process.argv[2]}`, status: "ACTIVE" },
+  });
+  let cashSession = await prisma.cashSession.findFirst({ where: { status: "OPEN" } });
+  if (!cashSession) {
+    await openCashSession({ userId: "user-cajero-1", userName: "Cajera de prueba", openingAmount: "500.00" });
+    cashSession = await prisma.cashSession.findFirstOrThrow({ where: { status: "OPEN" } });
+  }
+  const expectedBefore = (await getCashSessionReport(cashSession.id)).expectedAmount;
+  const movementsBefore = await prisma.cashMovement.count({ where: { cashSessionId: cashSession.id } });
+
+  await recordSupplierLedgerMovement({
+    supplierId: supplier.id,
+    type: "FACTURA",
+    amount: "1500.00",
+    referenceId: "FACT-PRUEBA",
+    userId: "user-cajero-1",
+  });
+  const payment = await recordSupplierLedgerMovement({
+    supplierId: supplier.id,
+    type: "PAGO",
+    amount: "600.00",
+    referenceId: "PAGO-PRUEBA",
+    userId: "user-cajero-1",
+  });
+
+  assert.equal(payment.supplierBalance, "900.00");
+  assert.equal((await getCashSessionReport(cashSession.id)).expectedAmount, expectedBefore);
+  assert.equal(await prisma.cashMovement.count({ where: { cashSessionId: cashSession.id } }), movementsBefore);
+  assert.equal(
+    await prisma.cashMovement.count({ where: { reason: { contains: "Pago a proveedor" } } }),
+    0,
+  );
+}
+
 async function verifyConfiguredDataPath() {
   const databases = await prisma.$queryRawUnsafe<Array<{ file: string }>>("PRAGMA database_list");
   assert.equal(databases[0]?.file, process.env.EXPECTED_SQLITE_PATH);
@@ -340,8 +377,10 @@ async function main() {
       await verifyConfiguredDataPath();
     } else if (process.argv[2] === "cash") {
       await verifyCashLifecycle();
+    } else if (process.argv[2] === "suppliers") {
+      await verifySupplierPaymentsOffCash();
     } else {
-      throw new Error("La fase debe ser write, verify, products, path o cash.");
+      throw new Error("La fase debe ser write, verify, products, path, cash o suppliers.");
     }
     console.log(`SQLite persistence ${process.argv[2]}: OK`);
   } finally {

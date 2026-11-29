@@ -99,7 +99,7 @@ a {
   }
 }
 
-/* Reporte de caja: solo el documento es imprimible / guardable como PDF */
+/* Impresión/PDF: solo se imprime el documento del modal abierto. */
 @media print {
   @page {
     size: A4;
@@ -110,19 +110,21 @@ a {
     background: #fff !important;
   }
 
-  body * {
-    visibility: hidden !important;
+  /* Ocultar el resto de la app con display:none evita páginas en blanco:
+     visibility:hidden deja el espacio reservado y el PDF sale vacío. */
+  body:has(.cash-report-print-root) > *:not(.cash-report-print-root),
+  body:has(.receipt-print-root) > *:not(.receipt-print-root) {
+    display: none !important;
   }
 
   .cash-report-print-root,
-  .cash-report-print-root * {
-    visibility: visible !important;
-  }
-
-  .cash-report-print-root {
+  .receipt-print-root {
     position: static !important;
     display: block !important;
     inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
     overflow: visible !important;
     padding: 0 !important;
     background: #fff !important;
@@ -130,17 +132,31 @@ a {
     -webkit-backdrop-filter: none !important;
   }
 
-  .cash-report-print {
+  .cash-report-print,
+  .receipt-print {
     position: static !important;
     width: 100% !important;
     max-width: none !important;
+    max-height: none !important;
     margin: 0 !important;
+    overflow: visible !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  .cash-report-no-print {
+  .receipt-print {
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
+  }
+
+  .cash-report-no-print,
+  .receipt-no-print {
     display: none !important;
   }
 }

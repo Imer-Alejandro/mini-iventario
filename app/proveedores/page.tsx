@@ -54,7 +54,6 @@ export default function SuppliersPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isMovementOpen, setIsMovementOpen] = useState(false);
   const [movementType, setMovementType] = useState<"FACTURA" | "PAGO" | "AJUSTE">("FACTURA");
-  const [cashSessionId, setCashSessionId] = useState("");
   const [editingId, setEditingId] = useState("");
   const [archiveSupplierRecord, setArchiveSupplierRecord] = useState<Supplier | null>(null);
   const [archiveSupplierError, setArchiveSupplierError] = useState<string | null>(null);
@@ -62,9 +61,7 @@ export default function SuppliersPage() {
   const [form, setForm] = useState({
     name: "", rnc: "", phone: "", address: "", contact: "", paymentTerms: "CONTADO", status: "ACTIVE",
   });
-  const [movement, setMovement] = useState({
-    amount: "", referenceId: "", note: "", paymentMethod: "EFECTIVO" as "EFECTIVO" | "TRANSFERENCIA" | "TARJETA",
-  });
+  const [movement, setMovement] = useState({ amount: "", referenceId: "", note: "" });
 
   const loadSuppliers = useCallback(async () => {
     setError("");
@@ -188,16 +185,10 @@ export default function SuppliersPage() {
 
   function openMovement(type: "FACTURA" | "PAGO" | "AJUSTE") {
     setMovementType(type);
-    setMovement({ amount: "", referenceId: "", note: "", paymentMethod: "EFECTIVO" });
+    setMovement({ amount: "", referenceId: "", note: "" });
     setError("");
     setNotice("");
     setIsMovementOpen(true);
-    if (type === "PAGO") {
-      fetch("/api/cash")
-        .then((response) => response.json())
-        .then((data) => setCashSessionId(data.active ? data.report?.sessionId || "" : ""))
-        .catch(() => setCashSessionId(""));
-    }
   }
 
   async function saveMovement(event: FormEvent<HTMLFormElement>) {
@@ -222,10 +213,6 @@ export default function SuppliersPage() {
           amount: movement.amount,
           referenceId: movement.referenceId,
           note: movement.note,
-          paymentMethod: movement.paymentMethod,
-          ...(movementType === "PAGO" && movement.paymentMethod === "EFECTIVO"
-            ? { cashSessionId }
-            : {}),
         }),
       });
       const result = await response.json() as { supplier?: Supplier; error?: string };
@@ -435,13 +422,9 @@ export default function SuppliersPage() {
               <input value={movement.referenceId} onChange={(event) => setMovement((current) => ({ ...current, referenceId: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />
             </label>
             {movementType === "PAGO" && (
-              <label className="block space-y-1 text-sm font-semibold text-slate-700">Método de pago
-                <select value={movement.paymentMethod} onChange={(event) => setMovement((current) => ({ ...current, paymentMethod: event.target.value as typeof current.paymentMethod }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                  <option value="EFECTIVO">Efectivo</option>
-                  <option value="TRANSFERENCIA">Transferencia</option>
-                  <option value="TARJETA">Tarjeta</option>
-                </select>
-              </label>
+              <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                Este pago reduce la deuda del proveedor y no afecta el efectivo ni el arqueo de caja.
+              </p>
             )}
             <label className="block space-y-1 text-sm font-semibold text-slate-700">Nota
               <textarea value={movement.note} onChange={(event) => setMovement((current) => ({ ...current, note: event.target.value }))} rows={3} className="w-full rounded-xl border border-slate-200 px-3 py-2.5" />

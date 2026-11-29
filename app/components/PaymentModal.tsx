@@ -140,10 +140,10 @@ export function PaymentModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#0B192C]/40 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="glass-modal rounded-3xl w-full max-w-4xl overflow-hidden flex flex-col md:flex-row border border-white/90 shadow-2xl max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex h-[100dvh] items-center justify-center p-3 sm:p-5 bg-[#0B192C]/40 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="glass-modal flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/90 shadow-2xl md:flex-row">
         {/* COLUMNA IZQUIERDA: RESUMEN DE TRANSACCIÓN (Estilo Bitepoint) */}
-        <div className="w-full md:w-5/12 bg-white/60 p-5 sm:p-6 border-b md:border-b-0 md:border-r border-slate-200/70 flex flex-col justify-between overflow-y-auto">
+        <div className="flex max-h-[38dvh] w-full shrink-0 flex-col justify-between overflow-y-auto border-b border-slate-200/70 bg-white/60 p-4 sm:p-5 md:max-h-none md:min-h-0 md:w-5/12 md:border-b-0 md:border-r">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs uppercase font-extrabold tracking-wider text-slate-400">
@@ -226,8 +226,8 @@ export function PaymentModal({
         </div>
 
         {/* COLUMNA DERECHA: SELECCIÓN DE MÉTODO, TECLADO TÁCTIL Y COBRO */}
-        <div className="w-full md:w-7/12 p-5 sm:p-6 flex flex-col justify-between overflow-y-auto bg-white/80">
-          <div>
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white/80 p-4 sm:p-5 md:w-7/12">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {/* Header con botón cerrar */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
@@ -454,8 +454,8 @@ export function PaymentModal({
             )}
           </div>
 
-          {/* Botón Principal de Confirmación (Cobrar) */}
-          <div className="mt-4 pt-3 border-t border-slate-100">
+          {/* Botón Principal de Confirmación (Cobrar): siempre dentro del viewport */}
+          <div className="shrink-0 border-t border-slate-100 bg-white/90 pt-3">
             <button
               type="button"
               onClick={handleSubmit}
@@ -464,7 +464,7 @@ export function PaymentModal({
                 (paymentType === "CONTADO" && paymentMethod === "EFECTIVO" && !changeCalc.isSufficient) ||
                 creditBlocked
               }
-              className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-40 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-base sm:text-lg cursor-pointer"
+              className="w-full py-3 sm:py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-40 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-sm sm:text-lg cursor-pointer"
             >
               <ShieldCheck className="w-6 h-6 stroke-[2.5]" />
               {isSubmitting

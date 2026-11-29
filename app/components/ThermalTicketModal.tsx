@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { Printer, CheckCircle2, X, PlusCircle } from "lucide-react";
 import { formatCurrencyRD } from "@/lib/money";
 
@@ -37,11 +38,11 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
   });
   const customerName = sale.customerName?.trim();
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0B192C]/40 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="glass-modal rounded-3xl w-full max-w-md overflow-hidden flex flex-col border border-white/90 shadow-2xl">
+  return createPortal(
+    <div className="receipt-print-root fixed inset-0 z-50 flex h-[100dvh] items-center justify-center p-3 sm:p-4 bg-[#0B192C]/40 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="glass-modal flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/90 shadow-2xl">
         {/* Header con Estado de Éxito */}
-        <div className="p-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white flex items-center justify-between shadow-xs">
+        <div className="receipt-no-print shrink-0 bg-gradient-to-r from-emerald-600 to-emerald-700 p-4 text-white flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5 text-white" />
@@ -60,8 +61,8 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
         </div>
 
         {/* Vista previa del Ticket Térmico de 80mm */}
-        <div className="p-5 bg-slate-100/70 flex justify-center max-h-[65vh] overflow-y-auto">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/90 w-full font-mono text-xs text-slate-800 space-y-3 leading-relaxed">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-100/70 p-4 sm:p-5 flex justify-center">
+          <div className="receipt-print bg-white p-6 rounded-2xl shadow-sm border border-slate-200/90 w-full font-mono text-xs text-slate-800 space-y-3 leading-relaxed">
             {/* Encabezado del Comercio */}
             <div className="text-center border-b border-dashed border-slate-300 pb-3">
               <h2 className="text-base font-black text-slate-900 tracking-wider">KORTA BUSINESS</h2>
@@ -154,7 +155,7 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
         </div>
 
         {/* Botones de Acción */}
-        <div className="p-4 bg-white/90 border-t border-slate-200/80 flex gap-2.5">
+        <div className="receipt-no-print shrink-0 border-t border-slate-200/80 bg-white/90 p-3 sm:p-4 flex gap-2.5">
           <button
             onClick={handlePrint}
             className="flex-1 py-3.5 bg-[#0B192C] hover:bg-[#182C44] text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer text-xs sm:text-sm"
@@ -171,6 +172,7 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

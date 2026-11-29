@@ -5,6 +5,7 @@ import {
   sumLineTotals,
   validateAndParseQty,
   validateAndParsePrice,
+  convertQuantityToProductUnit,
 } from "@/lib/money";
 import { recordAudit } from "./audit.service";
 import { recordCashMovement } from "./cash.service";
@@ -20,8 +21,9 @@ import {
 
 export interface SaleItemInput {
   productId: string;
-  quantity: string; // DECIMAL(14,3)
-  unitPrice?: string; // Si se omite, usa el precio del producto
+  quantity: string; // Cantidad en la unidad indicada por `unit` (por defecto, la del producto)
+  unit?: string; // Unidad capturada por el cajero: "kg", "lb", etc.
+  unitPrice?: string; // Precio por unidad de stock del producto (ej. RD$/kg)
   locationId?: string; // Se acepta por compatibilidad; el stock se descuenta del producto
 }
 
@@ -100,12 +102,16 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         if (!product) throw new Error(`Producto no encontrado: ${item.productId}`);
         if (product.status !== "ACTIVE") throw new Error(`El producto ${product.name} está inactivo.`);
         const price = item.unitPrice || product.price.toString();
+        const normalized = item.unit
+          ? convertQuantityToProductUnit(item.quantity, item.unit, product.unit)
+          : { quantity: item.quantity, unit: product.unit };
+        const quantity = validateAndParseQty(normalized.quantity, product.allowsDecimals).toFixed(3);
         return {
           ...item,
           product,
           price: validateAndParsePrice(price).toFixed(4),
-          quantity: validateAndParseQty(item.quantity, product.allowsDecimals).toFixed(3),
-          lineTotal: calculateLineTotal(item.quantity, price, product.allowsDecimals),
+          quantity,
+          lineTotal: calculateLineTotal(quantity, price, product.allowsDecimals),
         };
       }));
       const total = sumLineTotals(items.map((item) => item.lineTotal));
@@ -292,26 +298,37 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
     throw new Error("La venta debe contener al menos un producto");
   }
 
-  // 2. Procesar y calcular cada línea de venta con exactitud decimal
-  const calculatedLines: SaleLineData[] = [];
-  const lineTotalStrings: string[] = [];
-
-  for (const item of params.lines) {
+  // 2. Procesar y calcular cada línea de venta con exactitud decimal.
+  // Normalizamos primero para que lb se convierta a kg antes de cobrar y descontar.
+  const normalizedItems = params.lines.map((item) => {
     const product = store.getProductById(item.productId);
     if (!product) {
       throw new Error(`Producto no encontrado: ${item.productId}`);
     }
     if (product.status !== "ACTIVE") throw new Error(`El producto ${product.name} está inactivo.`);
+    const normalized = item.unit
+      ? convertQuantityToProductUnit(item.quantity, item.unit, product.unit)
+      : { quantity: item.quantity, unit: product.unit };
+    return {
+      ...item,
+      product,
+      quantity: validateAndParseQty(normalized.quantity, product.allowsDecimals).toFixed(3),
+    };
+  });
 
-    const price = item.unitPrice || product.price;
-    const lineTotal = calculateLineTotal(item.quantity, price, product.allowsDecimals);
+  const calculatedLines: SaleLineData[] = [];
+  const lineTotalStrings: string[] = [];
+
+  for (const item of normalizedItems) {
+    const price = item.unitPrice || item.product.price;
+    const lineTotal = calculateLineTotal(item.quantity, price, item.product.allowsDecimals);
 
     calculatedLines.push({
       id: `line-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       saleId: "", // se asigna luego
-      productId: product.id,
-      productName: product.name,
-      quantity: validateAndParseQty(item.quantity, product.allowsDecimals).toFixed(3),
+      productId: item.product.id,
+      productName: item.product.name,
+      quantity: item.quantity,
       unitPrice: validateAndParsePrice(price).toFixed(4),
       lineTotal,
     });
@@ -328,7 +345,7 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
   }
 
   const requestedByProduct = new Map<string, Decimal>();
-  for (const item of params.lines) {
+  for (const item of normalizedItems) {
     const quantity = validateAndParseQty(item.quantity);
     requestedByProduct.set(
       item.productId,
@@ -386,8 +403,8 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
 
   store.createSale(sale);
 
-  // 5. Descontar inventario para cada producto vendido
-  for (const item of params.lines) {
+  // 5. Descontar inventario para cada producto vendido (ya en unidad de stock)
+  for (const item of normalizedItems) {
     await recordInventoryMovement({
       productId: item.productId,
       type: "SALIDA",

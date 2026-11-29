@@ -18,7 +18,13 @@ import {
   ArrowRight,
   X,
 } from "lucide-react";
-import { formatCurrencyRD, formatStockQuantity, calculateLineTotal, sumLineTotals, sumQuantities } from "@/lib/money";
+import {
+  calculateLineTotal,
+  formatCurrencyRD,
+  formatStockQuantity,
+  sumLineTotals,
+  sumQuantities,
+} from "@/lib/money";
 import { WeightInputModal } from "@/app/components/WeightInputModal";
 import { PaymentModal } from "@/app/components/PaymentModal";
 import { ThermalTicketModal } from "@/app/components/ThermalTicketModal";
@@ -31,6 +37,7 @@ interface CartLine {
   name: string;
   unit: string;
   quantity: string;
+  stockQuantity: string;
   unitPrice: string;
   discountPct?: string;
   lineTotal: string;
@@ -95,6 +102,7 @@ export default function PosVentasPage() {
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
   const [editingCartLineIndex, setEditingCartLineIndex] = useState<number | null>(null);
   const [initialWeight, setInitialWeight] = useState<string | undefined>();
+  const [initialUnit, setInitialUnit] = useState<string | undefined>();
   const [isWeightModalOpen, setIsWeightModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
@@ -147,7 +155,7 @@ export default function PosVentasPage() {
     const product = products.find((item) => item.id === productId);
     const reserved = cart.reduce((total, line, index) => {
       if (line.productId !== productId || index === excludedCartLineIndex) return total;
-      return total.plus(line.quantity);
+      return total.plus(line.stockQuantity);
     }, new Decimal(0));
     const available = new Decimal(product?.currentStock ?? "0").minus(reserved);
     return available.gt(0) ? available.toFixed(3) : "0.000";
@@ -229,6 +237,7 @@ export default function PosVentasPage() {
       : defaultQuantity;
     setEditingCartLineIndex(null);
     setInitialWeight(initialQuantity);
+    setInitialUnit(prod.unit);
     setModalProduct({ ...prod, currentStock: availableStock });
     setIsWeightModalOpen(true);
   };
@@ -239,6 +248,7 @@ export default function PosVentasPage() {
     if (originalProd) {
       setEditingCartLineIndex(index);
       setInitialWeight(line.quantity);
+      setInitialUnit(line.unit);
       setModalProduct({
         ...originalProd,
         currentStock: getAvailableStock(line.productId, index),
@@ -247,36 +257,42 @@ export default function PosVentasPage() {
     }
   };
 
-  // Confirmar pesaje y añadir al carrito
-  const handleConfirmWeight = (quantity: string, unit: string) => {
+  // Confirmar pesaje y añadir al carrito. quantity/unit son lo que vio el
+  // cajero; stockQuantity ya está normalizado a la unidad del producto (kg).
+  const handleConfirmWeight = (quantity: string, unit: string, stockQuantity: string) => {
     if (!modalProduct) return;
 
-    const lineTotal = calculateLineTotal(quantity, modalProduct.price, modalProduct.allowsDecimals);
+    const lineTotal = calculateLineTotal(stockQuantity, modalProduct.price, modalProduct.allowsDecimals);
     if (editingCartLineIndex !== null) {
       setCart((prev) => prev.map((line, index) => (
         index === editingCartLineIndex
-          ? { ...line, quantity, unit, lineTotal }
+          ? { ...line, quantity, unit, stockQuantity, lineTotal }
           : line
       )));
       setEditingCartLineIndex(null);
       return;
     }
 
-    // Verificar si ya está en el carrito
     setCart((prev) => {
       const existingIdx = prev.findIndex((item) => item.productId === modalProduct.id);
       if (existingIdx >= 0) {
-        const updated = [...prev];
-        // En carnicería, sumar peso nuevo al peso anterior
-        const newQty = sumQuantities(
-          [updated[existingIdx].quantity, quantity],
+        const existing = prev[existingIdx];
+        // Sumar siempre en la unidad de stock para no mezclar kg con lb.
+        const newStockQuantity = sumQuantities(
+          [existing.stockQuantity, stockQuantity],
           modalProduct.allowsDecimals,
         );
-        const newLineTotal = calculateLineTotal(newQty, modalProduct.price, modalProduct.allowsDecimals);
+        const sameDisplayUnit = existing.unit === unit;
+        const displayQuantity = sameDisplayUnit
+          ? sumQuantities([existing.quantity, quantity], modalProduct.allowsDecimals)
+          : newStockQuantity;
+        const updated = [...prev];
         updated[existingIdx] = {
-          ...updated[existingIdx],
-          quantity: newQty,
-          lineTotal: newLineTotal,
+          ...existing,
+          unit: sameDisplayUnit ? existing.unit : modalProduct.unit,
+          quantity: displayQuantity,
+          stockQuantity: newStockQuantity,
+          lineTotal: calculateLineTotal(newStockQuantity, modalProduct.price, modalProduct.allowsDecimals),
         };
         return updated;
       }
@@ -289,6 +305,7 @@ export default function PosVentasPage() {
           name: modalProduct.name,
           unit,
           quantity,
+          stockQuantity,
           unitPrice: modalProduct.price,
           lineTotal,
           iconId: modalProduct.iconId,
@@ -341,7 +358,8 @@ export default function PosVentasPage() {
         userId: "user-cajero-1",
         lines: cart.map((c) => ({
           productId: c.productId,
-          quantity: c.quantity,
+          quantity: c.stockQuantity,
+          unit: products.find((p) => p.id === c.productId)?.unit ?? c.unit,
           unitPrice: c.unitPrice,
         })),
       }),
@@ -387,7 +405,7 @@ export default function PosVentasPage() {
   };
 
   return (
-    <div className="flex-1 min-h-[calc(100vh-4rem)] p-3 sm:p-5 flex flex-col gap-4">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col gap-3 p-3 sm:p-4 lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden">
       {/* BARRA SUPERIOR DE CONTROL DE VENTA (Estilo Olive POS con Glassmorfismo) */}
       <div className="glass-panel rounded-3xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         {/* Buscador Rápido y Lector de Código de Barras */}
@@ -467,9 +485,9 @@ export default function PosVentasPage() {
       )}
 
       {/* GRID PRINCIPAL: CATÁLOGO DE PRODUCTOS (7 COLS) + CARRITO Y COBRO (5 COLS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
         {/* PANEL IZQUIERDO: CATÁLOGO DE CORTES CÁRNICOS (7 COLUMNAS) */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-3 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs">
             <span className="font-bold text-sky-900">
               Ventas usando el stock general del producto
@@ -511,7 +529,7 @@ export default function PosVentasPage() {
           </div>
 
           {/* Tarjetas de Producto Táctiles con Meat Icons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-y-auto max-h-[calc(100vh-14.5rem)] pr-1">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
             {filteredProducts.map((p) => {
               const availableStock = getAvailableStock(p.id);
               const stockNum = parseFloat(availableStock);
@@ -588,9 +606,9 @@ export default function PosVentasPage() {
         </div>
 
         {/* PANEL DERECHO: CARRITO INTERACTIVO Y COBRO (5 COLUMNAS) */}
-        <div className="lg:col-span-5 glass-panel rounded-3xl flex flex-col justify-between overflow-hidden shadow-sm">
+        <div className="glass-panel flex min-h-0 flex-col rounded-3xl shadow-sm lg:col-span-5 lg:overflow-hidden">
           {/* Header del Carrito */}
-          <div className="p-4 border-b border-slate-200/60 bg-white/70 flex items-center justify-between">
+          <div className="shrink-0 border-b border-slate-200/60 bg-white/70 p-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[#0B192C] text-white flex items-center justify-center shadow-xs">
                 <ShoppingBag className="w-4 h-4 text-emerald-400" />
@@ -624,7 +642,7 @@ export default function PosVentasPage() {
           </div>
 
           {/* Tabla de Artículos del Carrito */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-2 max-h-[calc(100vh-26rem)] min-h-[170px]">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3.5">
             {cart.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-400">
                 <div className="w-16 h-16 rounded-3xl bg-slate-100/80 flex items-center justify-center mb-3 text-slate-300">
@@ -681,7 +699,7 @@ export default function PosVentasPage() {
           </div>
 
           {/* Selector de Cliente */}
-          <div className="p-3.5 border-t border-slate-200/60 bg-white/60">
+          <div className="shrink-0 border-t border-slate-200/60 bg-white/60 p-3.5">
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-slate-400" />
@@ -728,7 +746,7 @@ export default function PosVentasPage() {
           </div>
 
           {/* Desglose Financiero & Botón de Cobro (Olive POS / Bitepoint) */}
-          <div className="p-4 border-t border-slate-200/70 bg-white/90 space-y-3">
+          <div className="sticky bottom-0 z-10 shrink-0 space-y-3 border-t border-slate-200/70 bg-white/95 p-3.5 backdrop-blur-sm sm:p-4 lg:static">
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-slate-500">
                 <span>Subtotal</span>
@@ -765,7 +783,7 @@ export default function PosVentasPage() {
       {/* Modales Interactivos de Pesaje, Cobro y Ticket */}
       {isCustomerModalOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-[#0B192C]/50 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[60] flex h-[100dvh] items-center justify-center p-3 sm:p-5 bg-[#0B192C]/50 backdrop-blur-md animate-in fade-in duration-200"
           onClick={() => setIsCustomerModalOpen(false)}
         >
           <section
@@ -773,9 +791,9 @@ export default function PosVentasPage() {
             aria-modal="true"
             aria-labelledby="customer-modal-title"
             onClick={(event) => event.stopPropagation()}
-            className="glass-modal w-full max-w-xl max-h-[88vh] rounded-3xl overflow-hidden flex flex-col shadow-2xl"
+            className="glass-modal flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-3xl shadow-2xl"
           >
-            <header className="p-5 sm:p-6 border-b border-slate-200/70 bg-white/70 flex items-start justify-between gap-4">
+            <header className="shrink-0 border-b border-slate-200/70 bg-white/70 p-4 sm:p-5 flex items-start justify-between gap-4">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">
                   Venta actual
@@ -903,7 +921,7 @@ export default function PosVentasPage() {
               </div>
             </div>
 
-            <footer className="px-5 py-3 border-t border-slate-200/70 bg-white/60 text-[11px] text-slate-500">
+            <footer className="shrink-0 border-t border-slate-200/70 bg-white/60 px-5 py-3 text-[11px] text-slate-500">
               La deuda y el crédito del cliente se muestran al seleccionarlo.
             </footer>
           </section>
@@ -920,6 +938,7 @@ export default function PosVentasPage() {
           }}
           product={modalProduct}
           initialQuantity={initialWeight}
+          initialUnit={initialUnit}
           locationName="inventario"
           onConfirm={handleConfirmWeight}
         />

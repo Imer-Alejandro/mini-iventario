@@ -44,12 +44,6 @@ export async function POST(
       referenceId: typeof parsedBody.referenceId === "string" ? parsedBody.referenceId : undefined,
       note: typeof parsedBody.note === "string" ? parsedBody.note : undefined,
       userId: auth.user.id,
-      paymentMethod: parsedBody.paymentMethod === "EFECTIVO" ||
-        parsedBody.paymentMethod === "TRANSFERENCIA" ||
-        parsedBody.paymentMethod === "TARJETA"
-        ? (parsedBody.paymentMethod as "EFECTIVO" | "TRANSFERENCIA" | "TARJETA")
-        : undefined,
-      cashSessionId: typeof parsedBody.cashSessionId === "string" ? parsedBody.cashSessionId : undefined,
     });
     const supplier = await prisma.supplier.findUnique({ where: { id } });
     return NextResponse.json({

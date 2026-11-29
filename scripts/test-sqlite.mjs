@@ -84,6 +84,9 @@ try {
 
   run(["--import", "tsx", "scripts/sqlite-persistence-check.ts", "cash"], env);
   console.log("SQLite cash open/close lifecycle: OK");
+
+  run(["--import", "tsx", "scripts/sqlite-persistence-check.ts", "suppliers"], env);
+  console.log("SQLite supplier payments stay off cash: OK");
 } finally {
   const resolvedTemp = path.resolve(temporaryDirectory);
   const tempRoot = path.resolve(os.tmpdir()) + path.sep;

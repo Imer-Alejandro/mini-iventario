@@ -2,13 +2,14 @@ import {
   calculateLineTotal,
   sumLineTotals,
   validateAndParseQty,
-  formatCurrencyRD,
   calculateChange,
   calculateCountedCash,
   checkCreditAvailability,
   sumQuantities,
   validateAndParseAmount,
   appendNumericInput,
+  convertQuantityToProductUnit,
+  formatKgAsLbs,
 } from "../index";
 import Decimal from "decimal.js";
 
@@ -42,6 +43,18 @@ function runTests() {
 
   const summedQuantity = sumQuantities(["0.001", "0.002"]);
   assert("Suma exacta de pesos: 0.001 + 0.002 == '0.003'", summedQuantity === "0.003", `Resultado: ${summedQuantity}`);
+
+  const oneLbInKg = convertQuantityToProductUnit("1.000", "lb", "kg");
+  assert("1.000 lb se convierte a 0.454 kg para stock y cobro", oneLbInKg.quantity === "0.454" && oneLbInKg.unit === "kg", `Resultado: ${JSON.stringify(oneLbInKg)}`);
+  assert("El importe de 1 lb usa los 0.454 kg normalizados", calculateLineTotal(oneLbInKg.quantity, "450.00") === "204.30");
+  assert("La equivalencia informativa de 1 kg en lb es 2.205", formatKgAsLbs("1.000") === "2.205", `Resultado: ${formatKgAsLbs("1.000")}`);
+  let unsupportedConversionRejected = false;
+  try {
+    convertQuantityToProductUnit("1.000", "lb", "unidad");
+  } catch {
+    unsupportedConversionRejected = true;
+  }
+  assert("Se rechaza convertir lb a una unidad no convertible", unsupportedConversionRejected);
 
   // 4. 0.1 + 0.2 (decimal) == 0.3
   const decSum = new Decimal("0.1").plus(new Decimal("0.2")).toString();

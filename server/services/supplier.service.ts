@@ -10,8 +10,6 @@ export interface SupplierLedgerParams {
   referenceId?: string;
   note?: string;
   userId: string;
-  paymentMethod?: "EFECTIVO" | "TRANSFERENCIA" | "TARJETA";
-  cashSessionId?: string;
 }
 
 export async function registerSupplierCharge(params: Omit<SupplierLedgerParams, "type"> & { amount: string }) {
@@ -62,18 +60,6 @@ export async function recordSupplierLedgerMovement(params: SupplierLedgerParams)
     if (nextBalance.isNegative()) {
       throw new Error("El pago supera el saldo pendiente del proveedor");
     }
-    let availableSession: Awaited<ReturnType<typeof tx.cashSession.findUnique>> = null;
-    if (params.type === "PAGO" && params.paymentMethod === "EFECTIVO") {
-      if (!params.cashSessionId) throw new Error("El pago en efectivo requiere una caja abierta");
-      availableSession = await tx.cashSession.findUnique({ where: { id: params.cashSessionId } });
-      if (!availableSession || availableSession.status !== "OPEN") {
-        throw new Error("El pago en efectivo requiere una caja abierta");
-      }
-      if (new Decimal(availableSession.expectedAmount.toString()).minus(amount).isNegative()) {
-        throw new Error("El pago supera el efectivo disponible en caja");
-      }
-    }
-
     const entry = await tx.supplierLedger.create({
       data: {
         supplierId: supplier.id,
@@ -90,22 +76,8 @@ export async function recordSupplierLedgerMovement(params: SupplierLedgerParams)
       data: { balance: nextBalance.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2) },
     });
 
-    if (params.type === "PAGO" && params.paymentMethod === "EFECTIVO" && availableSession) {
-      const available = new Decimal(availableSession.expectedAmount.toString());
-      await tx.cashMovement.create({
-        data: {
-          cashSessionId: availableSession.id,
-          type: "RETIRO_MANUAL",
-          amount: amountStr,
-          reason: `Pago a proveedor ${supplier.name}${params.referenceId ? ` · Ref. ${params.referenceId}` : ""}`,
-          userId: params.userId,
-        },
-      });
-      await tx.cashSession.update({
-        where: { id: availableSession.id },
-        data: { expectedAmount: available.minus(amount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2) },
-      });
-    }
+    // Los pagos a proveedores son cuentas por pagar: no se registran como
+    // movimientos de caja ni afectan el arqueo del turno.
 
     await tx.auditLog.create({
       data: {
