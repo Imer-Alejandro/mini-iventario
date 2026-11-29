@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Decimal from "decimal.js";
 import {
   Wallet,
@@ -13,6 +13,8 @@ import {
   Calendar,
   Clock,
   Coins,
+  FileText,
+  Search,
 } from "lucide-react";
 import {
   formatCurrencyRD,
@@ -20,6 +22,7 @@ import {
   calculateCountedCash,
   validateAndParseAmount,
 } from "@/lib/money";
+import { CashSessionReportModal, type CashReportSale } from "@/app/components/CashSessionReportModal";
 
 interface CashMovement {
   id: string;
@@ -43,10 +46,13 @@ interface CashReport {
   countedAmount: string | null;
   difference: string | null;
   diffReason: string | null;
+  denominationBreakdown?: Record<string, number> | null;
   openedAt: string;
   closedAt: string | null;
   isBalanced: boolean;
 }
+
+type CashSale = CashReportSale;
 
 interface CashSessionSummary {
   id: string;
@@ -59,6 +65,7 @@ interface CashSessionSummary {
   difference: string | null;
   openedAt: string;
   closedAt: string | null;
+  salesCount: number;
 }
 
 const MOVEMENT_LABELS: Record<string, string> = {
@@ -71,16 +78,37 @@ const MOVEMENT_LABELS: Record<string, string> = {
 export default function CashPage() {
   const [report, setReport] = useState<CashReport | null>(null);
   const [movements, setMovements] = useState<CashMovement[]>([]);
+  const [sales, setSales] = useState<CashSale[]>([]);
   const [sessions, setSessions] = useState<CashSessionSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // Consulta de turnos y ventas
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [selectedReport, setSelectedReport] = useState<CashReport | null>(null);
+  const [selectedMovements, setSelectedMovements] = useState<CashMovement[]>([]);
+  const [selectedSales, setSelectedSales] = useState<CashSale[]>([]);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isReportLoading, setIsReportLoading] = useState(false);
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [sessionStatusFilter, setSessionStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED">("ALL");
+  const [saleSearch, setSaleSearch] = useState("");
+  const [saleStatusFilter, setSaleStatusFilter] = useState<"ALL" | "CONFIRMED" | "VOIDED">("ALL");
+  const [salePaymentFilter, setSalePaymentFilter] = useState<"ALL" | "CONTADO" | "CREDITO">("ALL");
+
   // Modales
   const [isOpeningModalOpen, setIsOpeningModalOpen] = useState(false);
   const [isClosingModalOpen, setIsClosingModalOpen] = useState(false);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [reportData, setReportData] = useState<{
+    report: CashReport;
+    movements: CashMovement[];
+    sales: CashSale[];
+  } | null>(null);
+  const [generateReportOnClose, setGenerateReportOnClose] = useState(false);
   const [movementType, setMovementType] = useState<"INGRESO_MANUAL" | "RETIRO_MANUAL">("RETIRO_MANUAL");
 
   // Inputs de apertura
@@ -103,6 +131,7 @@ export default function CashPage() {
         return await response.json() as {
           report?: CashReport | null;
           movements?: CashMovement[];
+          sales?: CashSale[];
           allSessions?: CashSessionSummary[];
         };
       })
@@ -110,6 +139,7 @@ export default function CashPage() {
         if (cancelled) return;
         setReport(data.report ?? null);
         setMovements(data.movements ?? []);
+        setSales(data.sales ?? []);
         setSessions(data.allSessions ?? []);
         setLoadError(null);
       })
@@ -117,6 +147,7 @@ export default function CashPage() {
         if (!cancelled) {
           setReport(null);
           setMovements([]);
+          setSales([]);
           setSessions([]);
           setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los datos de caja.");
         }
@@ -134,6 +165,91 @@ export default function CashPage() {
     setIsLoading(true);
     setLoadError(null);
     setRefreshKey((current) => current + 1);
+  };
+
+  // Detalle de un turno seleccionado del historial
+  useEffect(() => {
+    if (!selectedSessionId) return;
+
+    let cancelled = false;
+    fetch(`/api/cash?sessionId=${encodeURIComponent(selectedSessionId)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se pudo cargar el detalle del turno.");
+        return await response.json() as {
+          report?: CashReport | null;
+          movements?: CashMovement[];
+          sales?: CashSale[];
+        };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setSelectedReport(data.report ?? null);
+        setSelectedMovements(data.movements ?? []);
+        setSelectedSales(data.sales ?? []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSelectedReport(null);
+        setSelectedMovements([]);
+        setSelectedSales([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionId]);
+
+  const displayedMovements = selectedSessionId ? selectedMovements : movements;
+  const displayedSales = selectedSessionId ? selectedSales : sales;
+
+  const filteredSessions = useMemo(() => sessions.filter((session) => {
+    const matchesStatus = sessionStatusFilter === "ALL" || session.status === sessionStatusFilter;
+    const query = sessionSearch.trim().toLowerCase();
+    const matchesQuery = !query
+      || session.userName.toLowerCase().includes(query)
+      || String(session.sessionNumber).includes(query)
+      || session.status.toLowerCase().includes(query);
+    return matchesStatus && matchesQuery;
+  }), [sessions, sessionSearch, sessionStatusFilter]);
+
+  const filteredSales = useMemo(() => displayedSales.filter((sale) => {
+    const matchesStatus = saleStatusFilter === "ALL" || sale.status === saleStatusFilter;
+    const matchesPayment = salePaymentFilter === "ALL" || sale.paymentType === salePaymentFilter;
+    const query = saleSearch.trim().toLowerCase();
+    const matchesQuery = !query
+      || String(sale.number).includes(query)
+      || (sale.customerName ?? "").toLowerCase().includes(query)
+      || sale.paymentType.toLowerCase().includes(query)
+      || sale.lines.some((line) => line.productName.toLowerCase().includes(query));
+    return matchesStatus && matchesPayment && matchesQuery;
+  }), [displayedSales, saleSearch, saleStatusFilter, salePaymentFilter]);
+
+  const openReport = (nextReport: CashReport, nextMovements: CashMovement[], nextSales: CashSale[]) => {
+    setReportData({ report: nextReport, movements: nextMovements, sales: nextSales });
+    setIsReportOpen(true);
+  };
+
+  const openReportForSession = async (sessionId: string) => {
+    if (isReportLoading) return;
+    try {
+      setIsReportLoading(true);
+      const response = await fetch(`/api/cash?sessionId=${encodeURIComponent(sessionId)}`);
+      if (!response.ok) throw new Error("No se pudo generar el reporte del turno.");
+      const data = await response.json() as {
+        report?: CashReport | null;
+        movements?: CashMovement[];
+        sales?: CashSale[];
+      };
+      if (!data.report) throw new Error("El turno seleccionado no tiene un arqueo disponible.");
+      openReport(data.report, data.movements ?? [], data.sales ?? []);
+    } catch (error: unknown) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo generar el reporte del turno.");
+    } finally {
+      setIsReportLoading(false);
+    }
   };
 
   // Total físico calculado por billetes y monedas
@@ -244,9 +360,18 @@ export default function CashPage() {
         throw new Error(err.error || "Error al cerrar la caja");
       }
 
+      const closedReport = await res.json() as CashReport;
       setIsClosingModalOpen(false);
       setDenominationCounts({});
       setDiffReason("");
+      if (generateReportOnClose && report) {
+        openReport(
+          { ...report, ...closedReport, denominationBreakdown: closedReport.denominationBreakdown ?? report.denominationBreakdown ?? null },
+          movements,
+          sales,
+        );
+      }
+      setGenerateReportOnClose(false);
       refreshCashData();
     } catch (error: unknown) {
       setActionError(error instanceof Error ? error.message : "Error al cerrar la caja.");
@@ -317,6 +442,13 @@ export default function CashPage() {
               >
                 <Lock className="w-4 h-4 text-emerald-400" />
                 REALIZAR CIERRE DIARIO
+              </button>
+              <button
+                onClick={() => openReport(report, movements, sales)}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5"
+              >
+                <FileText className="w-4 h-4 text-slate-500" />
+                Reporte PDF
               </button>
             </>
           ) : (
@@ -421,14 +553,19 @@ export default function CashPage() {
         </div>
       )}
 
-      {/* Historial de Movimientos de la Caja Actual */}
+      {/* Historial de Movimientos del turno visible */}
       <div className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-slate-900">Movimientos del Turno Actual</h2>
-          <span className="text-xs text-slate-500 font-semibold">{movements.length} transacciones</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              {selectedSessionId ? "Movimientos del Turno Seleccionado" : "Movimientos del Turno Actual"}
+            </h2>
+            {isDetailLoading && <p className="text-[11px] text-slate-400">Cargando detalle del turno...</p>}
+          </div>
+          <span className="text-xs text-slate-500 font-semibold">{displayedMovements.length} transacciones</span>
         </div>
 
-        {movements.length === 0 ? (
+        {displayedMovements.length === 0 ? (
           <div className="text-center py-10 text-slate-400 text-xs">
             No se han registrado movimientos en esta sesión aún.
           </div>
@@ -444,7 +581,7 @@ export default function CashPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {movements.map((m) => {
+                {displayedMovements.map((m) => {
                   const isPositive = m.type !== "RETIRO_MANUAL";
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/50">
@@ -477,15 +614,41 @@ export default function CashPage() {
 
       {sessions.length > 0 && (
         <section className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-slate-900">Turnos recientes</h2>
-              <p className="text-xs text-slate-500 mt-1">Consulta aperturas, cierres y diferencias de caja.</p>
+              <p className="text-xs text-slate-500 mt-1">Consulta aperturas, cierres, ventas y diferencias de caja.</p>
             </div>
-            <span className="text-xs text-slate-500 font-semibold">{sessions.length} turnos</span>
+            <span className="text-xs text-slate-500 font-semibold">
+              {filteredSessions.length} de {sessions.length} turnos
+            </span>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={sessionSearch}
+                onChange={(event) => setSessionSearch(event.target.value)}
+                placeholder="Buscar por turno, responsable o estado"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <select
+              value={sessionStatusFilter}
+              onChange={(event) => setSessionStatusFilter(event.target.value as "ALL" | "OPEN" | "CLOSED")}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+              aria-label="Filtrar turnos por estado"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value="OPEN">Abiertos</option>
+              <option value="CLOSED">Cerrados</option>
+            </select>
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-xs text-left">
+            <table className="w-full min-w-[880px] text-xs text-left">
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
                 <tr>
                   <th className="py-2.5 px-3">Turno</th>
@@ -494,13 +657,19 @@ export default function CashPage() {
                   <th className="py-2.5 px-3 text-right">Esperado</th>
                   <th className="py-2.5 px-3 text-right">Contado</th>
                   <th className="py-2.5 px-3 text-right">Diferencia</th>
+                  <th className="py-2.5 px-3 text-center">Ventas</th>
+                  <th className="py-2.5 px-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sessions.map((session) => {
+                {filteredSessions.map((session) => {
                   const difference = session.difference === null ? null : new Decimal(session.difference);
+                  const isSelected = selectedSessionId === session.id;
                   return (
-                    <tr key={session.id} className="hover:bg-slate-50/50">
+                    <tr
+                      key={session.id}
+                      className={isSelected ? "bg-emerald-50/60 hover:bg-emerald-50" : "hover:bg-slate-50/50"}
+                    >
                       <td className="py-3 px-3">
                         <span className={`inline-flex px-2 py-1 rounded-md font-bold text-[10px] ${
                           session.status === "OPEN" ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"
@@ -540,14 +709,166 @@ export default function CashPage() {
                       }`}>
                         {difference === null ? "—" : formatCurrencyRD(difference.toFixed(2))}
                       </td>
+                      <td className="py-3 px-3 text-center font-mono font-bold text-slate-700">{session.salesCount}</td>
+                      <td className="py-3 px-3">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            onClick={() => {
+                              setSelectedReport(null);
+                              setSelectedMovements([]);
+                              setSelectedSales([]);
+                              setSelectedSessionId(isSelected ? null : session.id);
+                              setIsDetailLoading(!isSelected);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                          >
+                            {isSelected ? "Ocultar" : "Ver detalle"}
+                          </button>
+                          <button
+                            onClick={() => { void openReportForSession(session.id); }}
+                            disabled={isReportLoading}
+                            title="Generar reporte PDF del turno"
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            PDF
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {filteredSessions.length === 0 && (
+              <p className="py-6 text-center text-xs text-slate-400">No hay turnos que coincidan con los filtros.</p>
+            )}
           </div>
         </section>
       )}
+
+      {/* REGISTRO FILTRABLE DE VENTAS DEL TURNO VISIBLE */}
+      <section className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              {selectedSessionId ? "Ventas del Turno Seleccionado" : "Ventas del Turno Actual"}
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">Filtra por número, cliente, producto, estado o método de pago.</p>
+          </div>
+          <span className="text-xs text-slate-500 font-semibold">
+            {filteredSales.length} de {displayedSales.length} ventas
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={saleSearch}
+              onChange={(event) => setSaleSearch(event.target.value)}
+              placeholder="Buscar venta, cliente o producto"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+          <select
+            value={saleStatusFilter}
+            onChange={(event) => setSaleStatusFilter(event.target.value as "ALL" | "CONFIRMED" | "VOIDED")}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+            aria-label="Filtrar ventas por estado"
+          >
+            <option value="ALL">Todos los estados</option>
+            <option value="CONFIRMED">Confirmadas</option>
+            <option value="VOIDED">Anuladas</option>
+          </select>
+          <select
+            value={salePaymentFilter}
+            onChange={(event) => setSalePaymentFilter(event.target.value as "ALL" | "CONTADO" | "CREDITO")}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+            aria-label="Filtrar ventas por método de pago"
+          >
+            <option value="ALL">Todos los pagos</option>
+            <option value="CONTADO">Contado</option>
+            <option value="CREDITO">Crédito</option>
+          </select>
+          {(selectedReport || report) && (
+            <button
+              onClick={() => {
+                const activeReport = selectedReport ?? report;
+                if (activeReport) openReport(activeReport, displayedMovements, displayedSales);
+              }}
+              className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5"
+            >
+              <FileText className="w-4 h-4 text-emerald-400" />
+              Reporte PDF
+            </button>
+          )}
+        </div>
+
+        {isDetailLoading ? (
+          <p className="py-8 text-center text-xs text-slate-400">Cargando ventas del turno...</p>
+        ) : filteredSales.length === 0 ? (
+          <p className="py-8 text-center text-xs text-slate-400">No se registraron ventas con estos filtros.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-xs text-left">
+              <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                <tr>
+                  <th className="py-2.5 px-3">Hora</th>
+                  <th className="py-2.5 px-3">Venta</th>
+                  <th className="py-2.5 px-3">Cliente</th>
+                  <th className="py-2.5 px-3">Pago</th>
+                  <th className="py-2.5 px-3">Estado</th>
+                  <th className="py-2.5 px-3">Productos</th>
+                  <th className="py-2.5 px-3 text-right">Total</th>
+                  <th className="py-2.5 px-3 text-center">Caja</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredSales.map((sale) => (
+                  <tr key={sale.number} className="hover:bg-slate-50/50">
+                    <td className="py-2.5 px-3 font-mono text-slate-500">
+                      {new Date(sale.createdAt).toLocaleTimeString("es-DO", { hour: "2-digit", minute: "2-digit" })}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-slate-800">#{sale.number}</td>
+                    <td className="py-2.5 px-3 text-slate-700">{sale.customerName || "Mostrador"}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                        sale.paymentType === "CREDITO" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700"
+                      }`}>
+                        {sale.paymentType === "CREDITO" ? "CRÉDITO" : "CONTADO"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                        sale.status === "VOIDED" ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"
+                      }`}>
+                        {sale.status === "VOIDED" ? "ANULADA" : "CONFIRMADA"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600">
+                      {sale.lines.length} {sale.lines.length === 1 ? "producto" : "productos"}
+                      <span className="block text-[10px] text-slate-400 truncate max-w-[220px]">
+                        {sale.lines.map((line) => line.productName).join(", ")}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                      {formatCurrencyRD(sale.total)}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      {sale.affectsCash && (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[10px] font-bold text-emerald-700">
+                          SÍ
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* MODAL 1: APERTURA DE CAJA */}
       {isOpeningModalOpen && (
@@ -818,27 +1139,48 @@ export default function CashPage() {
             </div>
 
             {/* Footer con Confirmación */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex gap-2">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setIsClosingModalOpen(false)}
-                className="flex-1 py-3 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleCloseCash}
-                className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
-              >
-                <Lock className="w-4 h-4" />
-                {isSubmitting ? "PROCESANDO CIERRE..." : "ASENTAR CIERRE DEFINITIVO"}
-              </button>
+            <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={generateReportOnClose}
+                  onChange={(event) => setGenerateReportOnClose(event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                />
+                Generar reporte PDF con el detalle de ventas al asentar el cierre (opcional)
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setIsClosingModalOpen(false)}
+                  className="flex-1 py-3 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={handleCloseCash}
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <Lock className="w-4 h-4" />
+                  {isSubmitting ? "PROCESANDO CIERRE..." : "ASENTAR CIERRE DEFINITIVO"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
+      )}
+
+      {isReportOpen && reportData && (
+        <CashSessionReportModal
+          isOpen={isReportOpen}
+          onClose={() => setIsReportOpen(false)}
+          report={reportData.report}
+          movements={reportData.movements}
+          sales={reportData.sales}
+        />
       )}
     </div>
   );

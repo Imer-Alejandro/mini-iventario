@@ -14,11 +14,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const sessionId = searchParams.get("sessionId");
 
-  const [session, allSessions] = await Promise.all([
-    sessionId
-      ? prisma.cashSession.findUnique({ where: { id: sessionId } })
-      : prisma.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } })
-        .then((openSession) => openSession ?? prisma.cashSession.findFirst({ orderBy: { openedAt: "desc" } })),
+  const [activeSession, allSessions] = await Promise.all([
+    prisma.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } }),
     prisma.cashSession.findMany({
       orderBy: { openedAt: "desc" },
       take: 20,
@@ -33,46 +30,78 @@ export async function GET(request: Request) {
         difference: true,
         openedAt: true,
         closedAt: true,
+        _count: { select: { sales: true } },
       },
     }),
   ]);
 
+  const session = sessionId
+    ? await prisma.cashSession.findUnique({ where: { id: sessionId } })
+    : activeSession ?? await prisma.cashSession.findFirst({ orderBy: { openedAt: "desc" } });
+
+  const serializeSessions = () => allSessions.map(({ _count, ...cashSession }) => ({
+    ...cashSession,
+    salesCount: _count.sales,
+    openingAmount: cashSession.openingAmount.toFixed(2),
+    expectedAmount: cashSession.expectedAmount.toFixed(2),
+    countedAmount: cashSession.countedAmount?.toFixed(2) ?? null,
+    difference: cashSession.difference?.toFixed(2) ?? null,
+  }));
+
   if (!session) {
     return NextResponse.json({
       active: false,
+      activeSessionId: null,
       session: null,
       report: null,
       movements: [],
-      allSessions: allSessions.map((cashSession) => ({
-        ...cashSession,
-        openingAmount: cashSession.openingAmount.toFixed(2),
-        expectedAmount: cashSession.expectedAmount.toFixed(2),
-        countedAmount: cashSession.countedAmount?.toFixed(2) ?? null,
-        difference: cashSession.difference?.toFixed(2) ?? null,
-      })),
+      sales: [],
+      allSessions: serializeSessions(),
     });
   }
 
-  const report = await getCashSessionReport(session.id);
-  const movements = await prisma.cashMovement.findMany({
-    where: { cashSessionId: session.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const [report, movements, sales] = await Promise.all([
+    getCashSessionReport(session.id),
+    prisma.cashMovement.findMany({
+      where: { cashSessionId: session.id },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.sale.findMany({
+      where: { cashSessionId: session.id },
+      include: { lines: true, customer: { select: { name: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+
+  const cashSaleNumbers = new Set(
+    movements.flatMap((movement) => {
+      const match = movement.reason?.match(/#(\d+)/);
+      return movement.type === "VENTA_EFECTIVO" && match ? [match[1]] : [];
+    }),
+  );
 
   return NextResponse.json({
-    active: session.status === "OPEN",
+    active: activeSession !== null,
+    activeSessionId: activeSession?.id ?? null,
+    session: { id: session.id, status: session.status, sessionNumber: session.sessionNumber },
     report,
     movements: movements.map((movement) => ({
       ...movement,
       amount: movement.amount.toFixed(2),
     })),
-    allSessions: allSessions.map((cashSession) => ({
-      ...cashSession,
-      openingAmount: cashSession.openingAmount.toFixed(2),
-      expectedAmount: cashSession.expectedAmount.toFixed(2),
-      countedAmount: cashSession.countedAmount?.toFixed(2) ?? null,
-      difference: cashSession.difference?.toFixed(2) ?? null,
+    sales: sales.map(({ customer, ...sale }) => ({
+      ...sale,
+      total: sale.total.toFixed(2),
+      customerName: customer?.name,
+      affectsCash: cashSaleNumbers.has(String(sale.number)),
+      lines: sale.lines.map((line) => ({
+        ...line,
+        quantity: line.quantity.toFixed(3),
+        unitPrice: line.unitPrice.toFixed(4),
+        lineTotal: line.lineTotal.toFixed(2),
+      })),
     })),
+    allSessions: serializeSessions(),
   });
 }
 

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import Decimal from "decimal.js";
 import {
+  AlertTriangle,
   Search,
   Barcode,
   Trash2,
@@ -99,6 +101,7 @@ export default function PosVentasPage() {
   const [customerSearch, setCustomerSearch] = useState("");
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState<boolean | null>(null);
 
   // Ref para input de búsqueda y atajos
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +128,13 @@ export default function PosVentasPage() {
       .then((res) => res.json())
       .then((data) => {
         if (active && Array.isArray(data)) setCustomers(data);
+      })
+      .catch(() => {});
+
+    fetch("/api/cash")
+      .then((res) => res.ok ? res.json() : null)
+      .then((data: { active?: boolean } | null) => {
+        if (active && data) setCashOpen(data.active === true);
       })
       .catch(() => {});
 
@@ -155,6 +165,7 @@ export default function PosVentasPage() {
       if (
         e.key === "F2" &&
         cart.length > 0 &&
+        cashOpen !== false &&
         !isWeightModalOpen &&
         !isTicketModalOpen &&
         !isCustomerModalOpen
@@ -171,7 +182,7 @@ export default function PosVentasPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart.length, isWeightModalOpen, isTicketModalOpen, isCustomerModalOpen]);
+  }, [cart.length, cashOpen, isWeightModalOpen, isTicketModalOpen, isCustomerModalOpen]);
 
   useEffect(() => {
     if (!isCustomerModalOpen) return;
@@ -442,6 +453,18 @@ export default function PosVentasPage() {
           </button>
         </div>
       </div>
+
+      {cashOpen === false && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            No hay un turno de caja abierto. Abre la caja antes de cobrar cualquier venta.
+          </span>
+          <Link href="/caja" className="rounded-lg bg-amber-900 px-2.5 py-1 text-[11px] font-extrabold text-white hover:bg-amber-800">
+            Ir a Caja
+          </Link>
+        </div>
+      )}
 
       {/* GRID PRINCIPAL: CATÁLOGO DE PRODUCTOS (7 COLS) + CARRITO Y COBRO (5 COLS) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
@@ -727,7 +750,8 @@ export default function PosVentasPage() {
             <button
               type="button"
               onClick={() => setIsPaymentModalOpen(true)}
-              disabled={cart.length === 0}
+              disabled={cart.length === 0 || cashOpen === false}
+              title={cashOpen === false ? "Abra un turno de caja para poder cobrar" : undefined}
               className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-30 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2.5 text-base sm:text-lg uppercase tracking-wide cursor-pointer"
             >
               <Banknote className="w-6 h-6 stroke-[2.5]" />

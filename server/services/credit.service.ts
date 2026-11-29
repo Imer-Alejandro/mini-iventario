@@ -285,6 +285,14 @@ export async function registerCustomerPayment(params: RecordCustomerPaymentParam
       if (payment.greaterThan(customer.balance.toString())) {
         throw new Error("El monto del abono no puede superar la deuda pendiente del cliente");
       }
+      const cashSession = params.paymentMethod === "EFECTIVO"
+        ? params.cashSessionId
+          ? await tx.cashSession.findUnique({ where: { id: params.cashSessionId } })
+          : await tx.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } })
+        : null;
+      if (params.paymentMethod === "EFECTIVO" && cashSession?.status !== "OPEN") {
+        throw new Error("Debe abrir una caja antes de registrar abonos en efectivo");
+      }
       const entry = await tx.customerLedger.create({
         data: {
           customerId: customer.id,
@@ -300,26 +308,21 @@ export async function registerCustomerPayment(params: RecordCustomerPaymentParam
         data: { balance: new Decimal(customer.balance.toString()).minus(payment).toFixed(2) },
       });
 
-      if (params.paymentMethod === "EFECTIVO") {
-        const session = params.cashSessionId
-          ? await tx.cashSession.findUnique({ where: { id: params.cashSessionId } })
-          : await tx.cashSession.findFirst({ where: { status: "OPEN" } });
-        if (session?.status === "OPEN") {
-          const expected = new Decimal(session.expectedAmount.toString()).plus(payment);
-          await tx.cashMovement.create({
-            data: {
-              cashSessionId: session.id,
-              type: "ABONO_EFECTIVO",
-              amount: paymentStr,
-              reason: `Abono de cliente ${customer.name}`,
-              userId: params.userId,
-            },
-          });
-          await tx.cashSession.update({
-            where: { id: session.id },
-            data: { expectedAmount: expected.toFixed(2) },
-          });
-        }
+      if (params.paymentMethod === "EFECTIVO" && cashSession) {
+        const expected = new Decimal(cashSession.expectedAmount.toString()).plus(payment);
+        await tx.cashMovement.create({
+          data: {
+            cashSessionId: cashSession.id,
+            type: "ABONO_EFECTIVO",
+            amount: paymentStr,
+            reason: `Abono de cliente ${customer.name}`,
+            userId: params.userId,
+          },
+        });
+        await tx.cashSession.update({
+          where: { id: cashSession.id },
+          data: { expectedAmount: expected.toFixed(2) },
+        });
       }
 
       await tx.auditLog.create({
@@ -356,6 +359,14 @@ export async function registerCustomerPayment(params: RecordCustomerPaymentParam
   if (payment.greaterThan(customer.balance)) {
     throw new Error("El monto del abono no puede superar la deuda pendiente del cliente");
   }
+  const cashSession = params.paymentMethod === "EFECTIVO"
+    ? params.cashSessionId
+      ? store.getCashSessions().find((session) => session.id === params.cashSessionId)
+      : store.getActiveCashSession()
+    : null;
+  if (params.paymentMethod === "EFECTIVO" && cashSession?.status !== "OPEN") {
+    throw new Error("Debe abrir una caja antes de registrar abonos en efectivo");
+  }
 
   // 1. Registrar movimiento en la cuenta corriente (- deuda)
   const ledgerEntry = await recordCustomerLedgerMovement({
@@ -366,21 +377,15 @@ export async function registerCustomerPayment(params: RecordCustomerPaymentParam
     userId: params.userId,
   });
 
-  // 2. Si el abono es en EFECTIVO, ingresa a la caja
-  if (params.paymentMethod === "EFECTIVO") {
-    const session = params.cashSessionId
-      ? store.getCashSessions().find((s) => s.id === params.cashSessionId)
-      : store.getActiveCashSession();
-
-    if (session && session.status === "OPEN") {
-      await recordCashMovement({
-        cashSessionId: session.id,
-        type: "ABONO_EFECTIVO",
-        amount: paymentStr,
-        reason: `Abono de cliente ${customer.name}`,
-        userId: params.userId,
-      });
-    }
+  // 2. Si el abono es en EFECTIVO, ingresa a la caja abierta del turno
+  if (params.paymentMethod === "EFECTIVO" && cashSession) {
+    await recordCashMovement({
+      cashSessionId: cashSession.id,
+      type: "ABONO_EFECTIVO",
+      amount: paymentStr,
+      reason: `Abono de cliente ${customer.name}`,
+      userId: params.userId,
+    });
   }
 
   return {

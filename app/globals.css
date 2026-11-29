@@ -98,3 +98,49 @@ a {
     border: 1px solid rgba(255, 255, 255, 0.8);
   }
 }
+
+/* Reporte de caja: solo el documento es imprimible / guardable como PDF */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .cash-report-print-root,
+  .cash-report-print-root * {
+    visibility: visible !important;
+  }
+
+  .cash-report-print-root {
+    position: static !important;
+    display: block !important;
+    inset: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .cash-report-print {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .cash-report-no-print {
+    display: none !important;
+  }
+}

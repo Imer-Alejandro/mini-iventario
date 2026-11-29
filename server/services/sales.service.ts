@@ -87,6 +87,14 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         if (existing) return mapPersistedSale(existing, existing.customer?.name);
       }
 
+      // Toda venta debe pertenecer al turno abierto para que el control diario cuadre.
+      const cashSession = params.cashSessionId
+        ? await tx.cashSession.findUnique({ where: { id: params.cashSessionId } })
+        : await tx.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } });
+      if (!cashSession || cashSession.status !== "OPEN") {
+        throw new Error("Debe abrir una caja antes de registrar ventas");
+      }
+
       const items = await Promise.all(params.lines.map(async (item) => {
         const product = await tx.product.findUnique({ where: { id: item.productId } });
         if (!product) throw new Error(`Producto no encontrado: ${item.productId}`);
@@ -146,6 +154,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
           customerId: customer?.id,
           paymentType: params.paymentType,
           total,
+          cashSessionId: cashSession.id,
           clientOpId: params.clientOpId,
           userId: params.userId,
           lines: {
@@ -194,18 +203,10 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         });
       }
 
-      let cashSessionId = params.cashSessionId;
       if (params.paymentType === "CONTADO" && (!params.paymentMethod || params.paymentMethod === "EFECTIVO")) {
-        const cashSession = cashSessionId
-          ? await tx.cashSession.findUnique({ where: { id: cashSessionId } })
-          : await tx.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } });
-        if (cashSession?.status !== "OPEN") {
-          throw new Error("Debe abrir una caja antes de registrar ventas en efectivo");
-        }
-        cashSessionId = cashSession.id;
         await tx.cashMovement.create({
           data: {
-            cashSessionId,
+            cashSessionId: cashSession.id,
             type: "VENTA_EFECTIVO",
             amount: total,
             reason: `Venta en mostrador #${sale.number}`,
@@ -213,7 +214,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
           },
         });
         await tx.cashSession.update({
-          where: { id: cashSessionId },
+          where: { id: cashSession.id },
           data: { expectedAmount: new Decimal(cashSession.expectedAmount.toString()).plus(total).toFixed(2) },
         });
       } else if (params.paymentType === "CREDITO" && customer) {
@@ -233,10 +234,6 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         });
       }
 
-      const savedSale = cashSessionId
-        ? await tx.sale.update({ where: { id: sale.id }, data: { cashSessionId }, include: { lines: true } })
-        : sale;
-
       await tx.auditLog.create({
         data: {
           userId: params.userId,
@@ -249,7 +246,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         },
       });
 
-      return mapPersistedSale(savedSale, customer?.name);
+      return mapPersistedSale(sale, customer?.name);
     });
     await sendStockTransitionPushes(queuedNotifications);
     return saleResult;
@@ -271,7 +268,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
  * 2. Idempotencia con clientOpId
  * 3. Número consecutivo oficial sin saltos
  * 4. Descuento de inventario
- * 5. Registro en caja (si es contado/efectivo) o cuenta corriente (si es crédito)
+ * 5. Registro en el turno abierto; movimiento de caja si es contado/efectivo o cuenta corriente si es crédito
  */
 export async function createSale(params: CreateSaleParams): Promise<SaleData> {
   if (process.env.NODE_ENV !== "test") return createPersistedSale(params);
@@ -282,6 +279,13 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
     if (existing) {
       return existing;
     }
+  }
+
+  const cashSession = params.cashSessionId
+    ? store.getCashSessions().find((session) => session.id === params.cashSessionId)
+    : store.getActiveCashSession();
+  if (cashSession?.status !== "OPEN") {
+    throw new Error("Debe abrir una caja antes de registrar ventas");
   }
 
   if (!params.lines || params.lines.length === 0) {
@@ -373,23 +377,12 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
     paymentType: params.paymentType,
     total: totalAmount,
     status: "CONFIRMED",
-    cashSessionId: params.cashSessionId,
+    cashSessionId: cashSession.id,
     clientOpId: params.clientOpId,
     userId: params.userId,
     createdAt: new Date(),
     lines: calculatedLines,
   };
-
-  const requiresCashSession = params.paymentType === "CONTADO"
-    && (!params.paymentMethod || params.paymentMethod === "EFECTIVO");
-  const cashSession = requiresCashSession
-    ? params.cashSessionId
-      ? store.getCashSessions().find((session) => session.id === params.cashSessionId)
-      : store.getActiveCashSession()
-    : null;
-  if (requiresCashSession && cashSession?.status !== "OPEN") {
-    throw new Error("Debe abrir una caja antes de registrar ventas en efectivo");
-  }
 
   store.createSale(sale);
 
@@ -408,7 +401,7 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
   }
 
   // 6. Impactar Caja o Cuenta Corriente según el método de pago
-  if (requiresCashSession && cashSession) {
+  if (params.paymentType === "CONTADO" && (!params.paymentMethod || params.paymentMethod === "EFECTIVO")) {
     await recordCashMovement({
       cashSessionId: cashSession.id,
       type: "VENTA_EFECTIVO",
@@ -416,7 +409,6 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
       reason: `Venta en mostrador #${sale.number}`,
       userId: params.userId,
     });
-    sale.cashSessionId = cashSession.id;
   } else if (params.paymentType === "CREDITO" && params.customerId) {
     await recordCustomerLedgerMovement({
       customerId: params.customerId,
@@ -458,6 +450,12 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
       if (!sale) throw new Error("Venta no encontrada");
       if (sale.status === "VOIDED") throw new Error(`La venta #${sale.number} ya fue anulada previamente`);
       if (!params.voidReason?.trim()) throw new Error("Debe proporcionar un motivo obligatorio para anular la venta");
+      if (sale.cashSessionId) {
+        const session = await tx.cashSession.findUnique({ where: { id: sale.cashSessionId } });
+        if (session?.status === "CLOSED") {
+          throw new Error(`No se puede anular la venta #${sale.number}: su turno de caja ya fue cerrado y asentado`);
+        }
+      }
 
       for (const line of sale.lines) {
         const product = await tx.product.findUniqueOrThrow({ where: { id: line.productId } });
@@ -558,6 +556,12 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
 
   if (!params.voidReason?.trim()) {
     throw new Error("Debe proporcionar un motivo obligatorio para anular la venta");
+  }
+  if (sale.cashSessionId) {
+    const session = store.getCashSessions().find((item) => item.id === sale.cashSessionId);
+    if (session?.status === "CLOSED") {
+      throw new Error(`No se puede anular la venta #${sale.number}: su turno de caja ya fue cerrado y asentado`);
+    }
   }
 
   // 1. Revertir inventario: Devolver productos al stock (movimiento DEVOLUCION)

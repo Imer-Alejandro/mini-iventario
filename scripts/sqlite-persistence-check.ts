@@ -260,6 +260,11 @@ async function verifyPersistedOperations() {
   assert.equal(customer.balance.toFixed(2), "4150.00");
   assert.equal(cashSession.expectedAmount.toFixed(2), "5239.50");
   assert.equal(product.currentStock.toFixed(3), "27.625");
+  assert.equal(sale.cashSessionId, cashSession.id);
+  const cardSale = await prisma.sale.findUniqueOrThrow({
+    where: { clientOpId: `${operationId}-ground-beef-sale` },
+  });
+  assert.equal(cardSale.cashSessionId, cashSession.id);
 }
 
 async function verifyCashLifecycle() {
@@ -315,6 +320,7 @@ async function verifyCashLifecycle() {
   });
   assert.equal(finalClosed.countedAmount, "300.00");
   assert.equal(finalClosed.difference, "0.00");
+  assert.equal(finalClosed.denominationBreakdown?.["100.00"], 3);
 }
 
 async function verifyConfiguredDataPath() {

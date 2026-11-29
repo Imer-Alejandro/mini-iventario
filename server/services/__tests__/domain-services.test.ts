@@ -360,6 +360,10 @@ async function runDomainServiceTests() {
     lines: [{ productId: "prod-res-01", quantity: "20.000", unitPrice: "300.00" }], // 6000.00
   });
   assert("Venta autorizada por supervisor se procesa correctamente", approvedOverlimitSale.status === "CONFIRMED");
+  assert(
+    "Todas las ventas del turno quedan vinculadas a la caja abierta",
+    store.getSales().every((item) => item.cashSessionId === activeSess.id),
+  );
 
   // -------------------------------------------------------------
   // TEST 6: Anulación de Venta (Contra-movimiento)
@@ -432,6 +436,34 @@ async function runDomainServiceTests() {
   assert("Diferencia de faltante calculada exactamente: '-50.00'", finalClosed.difference === "-50.00", `Diferencia: ${finalClosed.difference}`);
   assert("Reporte inmutable con justificación auditada", Boolean(finalClosed.diffReason?.includes("Error en cambio")));
 
+  let cardSaleWithoutCashRejected = false;
+  try {
+    await createSale({
+      paymentType: "CONTADO",
+      paymentMethod: "TARJETA",
+      userId: "user-cajero-1",
+      lines: [{ productId: "prod-res-02", quantity: "0.100", unitPrice: "320.00" }],
+    });
+  } catch (error) {
+    cardSaleWithoutCashRejected = error instanceof Error
+      && error.message.includes("Debe abrir una caja antes de registrar ventas");
+  }
+  assert("Venta con tarjeta exige turno de caja abierto", cardSaleWithoutCashRejected);
+
+  let creditSaleWithoutCashRejected = false;
+  try {
+    await createSale({
+      customerId: smallCustomer.id,
+      paymentType: "CREDITO",
+      userId: "user-cajero-1",
+      lines: [{ productId: "prod-cerdo-01", quantity: "0.100", unitPrice: "100.00" }],
+    });
+  } catch (error) {
+    creditSaleWithoutCashRejected = error instanceof Error
+      && error.message.includes("Debe abrir una caja antes de registrar ventas");
+  }
+  assert("Venta a crédito exige turno de caja abierto", creditSaleWithoutCashRejected);
+
   // -------------------------------------------------------------
   // TEST 9: Gestión segura de ubicaciones
   // -------------------------------------------------------------
@@ -450,6 +482,10 @@ async function runDomainServiceTests() {
     groundBeefSale.status === "CONFIRMED"
       && store.getStockByLocation("prod-res-02", "loc-003")?.quantity === "18.250"
       && store.getProductById("prod-res-02")?.currentStock === "17.250",
+  );
+  assert(
+    "Venta con tarjeta también queda registrada en el turno abierto",
+    groundBeefSale.cashSessionId === store.getActiveCashSession()?.id,
   );
   const unauthenticatedLocationResponse = await createLocation(
     new Request("http://localhost/api/inventory/locations", { method: "POST" }),

@@ -45,6 +45,7 @@ export interface CashSessionReport {
   countedAmount: string | null;
   difference: string | null;
   diffReason: string | null;
+  denominationBreakdown: Record<string, number> | null;
   openedAt: Date;
   closedAt: Date | null;
   isBalanced: boolean;
@@ -331,6 +332,9 @@ export async function getCashSessionReport(sessionId: string): Promise<CashSessi
       countedAmount: session.countedAmount?.toFixed(2) ?? null,
       difference: difference?.toFixed(2) ?? null,
       diffReason: session.diffReason ?? null,
+      denominationBreakdown: session.denominationBreakdown
+        ? JSON.parse(session.denominationBreakdown) as Record<string, number>
+        : null,
       openedAt: session.openedAt,
       closedAt: session.closedAt,
       isBalanced: difference?.isZero() ?? false,
@@ -387,6 +391,7 @@ export async function getCashSessionReport(sessionId: string): Promise<CashSessi
     countedAmount: session.countedAmount ?? null,
     difference: session.difference ?? null,
     diffReason: session.diffReason ?? null,
+    denominationBreakdown: session.denominationBreakdown ?? null,
     openedAt: session.openedAt,
     closedAt: session.closedAt ?? null,
     isBalanced,
@@ -478,6 +483,7 @@ export async function closeCashSession(params: CloseSessionParams): Promise<Cash
         countedAmount,
         difference: differenceAmount,
         diffReason: params.diffReason?.trim() || null,
+        denominationBreakdown: params.denominationCounts ?? null,
         openedAt: session.openedAt,
         closedAt: finalSession.closedAt,
         isBalanced: difference.isZero(),
