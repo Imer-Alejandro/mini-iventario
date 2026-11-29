@@ -81,6 +81,9 @@ try {
     throw new Error("La retención de respaldos no conservó los archivos esperados.");
   }
   console.log("SQLite backup retention: OK");
+
+  run(["--import", "tsx", "scripts/sqlite-persistence-check.ts", "cash"], env);
+  console.log("SQLite cash open/close lifecycle: OK");
 } finally {
   const resolvedTemp = path.resolve(temporaryDirectory);
   const tempRoot = path.resolve(os.tmpdir()) + path.sep;

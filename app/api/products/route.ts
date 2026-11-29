@@ -4,7 +4,6 @@ import { prisma } from "@/lib/db";
 import { validateAndParseQty } from "@/lib/money";
 import { getStockAlerts } from "@/server/services/inventory.service";
 import { requirePermission } from "@/server/services/auth.service";
-import { DEFAULT_SALES_LOCATION_ID } from "@/server/services/data-store";
 import { queueStockTransitionNotification, sendStockTransitionPushes } from "@/server/services/notifications.service";
 
 export async function GET(request: Request) {
@@ -29,7 +28,6 @@ export async function GET(request: Request) {
     })),
     categories,
     locations,
-    salesLocationId: DEFAULT_SALES_LOCATION_ID,
     stockByLocation: stockByLocation.map((stock) => ({
       ...stock,
       quantity: stock.quantity.toFixed(3),

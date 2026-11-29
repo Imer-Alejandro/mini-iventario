@@ -9,9 +9,6 @@ import {
   AlertTriangle,
   ShieldCheck,
   Clock,
-  ArrowRight,
-  Receipt,
-  User,
 } from "lucide-react";
 import { TactileNumpad } from "./TactileNumpad";
 import { calculateChange, formatCurrencyRD, checkCreditAvailability } from "@/lib/money";
@@ -39,7 +36,6 @@ interface PaymentModalProps {
     paymentMethod: "EFECTIVO" | "TARJETA";
     paidAmount?: string;
     changeAmount?: string;
-    supervisorPin?: string;
   }) => Promise<void>;
 }
 
@@ -54,7 +50,6 @@ export function PaymentModal({
   const [paymentType, setPaymentType] = useState<"CONTADO" | "CREDITO">("CONTADO");
   const [paymentMethod, setPaymentMethod] = useState<"EFECTIVO" | "TARJETA">("EFECTIVO");
   const [paidInput, setPaidInput] = useState(totalAmount);
-  const [supervisorPin, setSupervisorPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
@@ -73,6 +68,8 @@ export function PaymentModal({
       creditStatus = checkCreditAvailability(customer.balance, customer.creditLimit, totalAmount);
     }
   }
+  const creditBlocked = paymentType === "CREDITO"
+    && (!customer || customer.status === "BLOCKED" || (creditStatus !== null && !creditStatus.allowed));
 
   const handleQuickAmount = (val: string) => {
     setErrorMsg(null);
@@ -102,8 +99,12 @@ export function PaymentModal({
           setErrorMsg("Para vender a crédito debe seleccionar un cliente previamente");
           return;
         }
-        if (creditStatus && !creditStatus.allowed && !supervisorPin) {
-          setErrorMsg(`El saldo excede el límite de crédito en ${formatCurrencyRD(creditStatus.exceededAmount)}. Ingrese el PIN de supervisor para autorizar.`);
+        if (customer.status === "BLOCKED") {
+          setErrorMsg("El cliente está bloqueado y no puede comprar a crédito.");
+          return;
+        }
+        if (creditStatus && !creditStatus.allowed) {
+          setErrorMsg(`El saldo excede el límite de crédito en ${formatCurrencyRD(creditStatus.exceededAmount)}. Ajusta el monto o selecciona otro cliente.`);
           return;
         }
       }
@@ -113,7 +114,6 @@ export function PaymentModal({
         paymentMethod,
         paidAmount: paymentType === "CONTADO" && paymentMethod === "EFECTIVO" ? amountForCalculation : undefined,
         changeAmount: paymentType === "CONTADO" && paymentMethod === "EFECTIVO" ? changeCalc.change : undefined,
-        supervisorPin: supervisorPin || undefined,
       });
 
       onClose();
@@ -424,26 +424,21 @@ export function PaymentModal({
                       </div>
                     </div>
 
-                    {/* Alerta de exceso de límite con PIN de supervisor */}
+                    {/* Exceso de límite: sin autorización de supervisor en modo unitario */}
                     {creditStatus && !creditStatus.allowed && (
-                      <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-2">
+                      <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1.5">
                         <div className="flex items-center gap-2 text-rose-800 text-xs font-bold">
                           <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                           <span>Excede el límite en {formatCurrencyRD(creditStatus.exceededAmount)}</span>
                         </div>
-                        <div>
-                          <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                            PIN de Autorización del Supervisor:
-                          </label>
-                          <input
-                            type="password"
-                            maxLength={6}
-                            placeholder="Ingrese PIN"
-                            value={supervisorPin}
-                            onChange={(e) => setSupervisorPin(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono tracking-widest text-center focus:ring-2 focus:ring-amber-500 outline-none"
-                          />
-                        </div>
+                        <p className="text-[11px] font-medium text-rose-700">
+                          Ajusta el monto o elige otro cliente para continuar.
+                        </p>
+                      </div>
+                    )}
+                    {customer?.status === "BLOCKED" && (
+                      <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] font-bold text-rose-800">
+                        El cliente está bloqueado por morosidad; no se pueden hacer ventas a crédito.
                       </div>
                     )}
                   </div>
@@ -467,7 +462,7 @@ export function PaymentModal({
               disabled={
                 isSubmitting ||
                 (paymentType === "CONTADO" && paymentMethod === "EFECTIVO" && !changeCalc.isSufficient) ||
-                (paymentType === "CREDITO" && !customer)
+                creditBlocked
               }
               className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-98 disabled:opacity-40 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-base sm:text-lg cursor-pointer"
             >

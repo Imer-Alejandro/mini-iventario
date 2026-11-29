@@ -1,7 +1,7 @@
 import { store } from "../data-store";
-import { openCashSession, recordCashMovement, closeCashSession, getCashSessionReport } from "../cash.service";
+import { recordCashMovement, closeCashSession, getCashSessionReport } from "../cash.service";
 import { createSale, voidSale } from "../sales.service";
-import { checkCustomerCredit, registerCustomerPayment, getCustomerAging } from "../credit.service";
+import { registerCustomerPayment } from "../credit.service";
 import { recordInventoryMovement, recordMerma, getStockAlerts } from "../inventory.service";
 import { recordSupplierLedgerMovement } from "../supplier.service";
 import { DELETE as archiveLocation, POST as createLocation, PUT as updateLocation } from "@/app/api/inventory/locations/route";
@@ -269,7 +269,7 @@ async function runDomainServiceTests() {
   assert("Movimiento de proveedor rechaza subcentavos", subcentSupplierMovementRejected);
 
   store.setStockByLocation("prod-cerdo-01", "loc-003", "14.000");
-  const creditSale = await createSale({
+  await createSale({
     customerId: customer.id,
     paymentType: "CREDITO",
     userId: "user-cajero-1",
@@ -298,7 +298,7 @@ async function runDomainServiceTests() {
   );
 
   // Registrar un abono en efectivo del cliente
-  const paymentRes = await registerCustomerPayment({
+  await registerCustomerPayment({
     customerId: customer.id,
     amount: "2000.00",
     paymentMethod: "EFECTIVO",
@@ -446,9 +446,9 @@ async function runDomainServiceTests() {
     lines: [{ productId: "prod-res-02", quantity: "1.000", unitPrice: "320.00", locationId: "loc-003" }],
   });
   assert(
-    "Venta de 1.000 kg de carne molida descuenta stock total y del mostrador",
+    "Venta de 1.000 kg de carne molida descuenta el stock del producto sin tocar ubicaciones",
     groundBeefSale.status === "CONFIRMED"
-      && store.getStockByLocation("prod-res-02", "loc-003")?.quantity === "17.250"
+      && store.getStockByLocation("prod-res-02", "loc-003")?.quantity === "18.250"
       && store.getProductById("prod-res-02")?.currentStock === "17.250",
   );
   const unauthenticatedLocationResponse = await createLocation(

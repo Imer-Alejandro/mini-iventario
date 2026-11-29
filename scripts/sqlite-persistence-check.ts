@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { prisma } from "../lib/db";
-import { recordCashMovement } from "../server/services/cash.service";
+import { openCashSession, recordCashMovement, closeCashSession, getCashSessionReport } from "../server/services/cash.service";
 import { registerCustomerPayment } from "../server/services/credit.service";
 import { recordInventoryMovement } from "../server/services/inventory.service";
 import { createSale } from "../server/services/sales.service";
@@ -262,6 +262,61 @@ async function verifyPersistedOperations() {
   assert.equal(product.currentStock.toFixed(3), "27.625");
 }
 
+async function verifyCashLifecycle() {
+  const active = await prisma.cashSession.findFirstOrThrow({ where: { status: "OPEN" } });
+  const reportBefore = await getCashSessionReport(active.id);
+  assert.equal(reportBefore.status, "OPEN");
+
+  await assert.rejects(closeCashSession({
+    cashSessionId: active.id,
+    countedAmount: "5239.49",
+    userId: "user-cajero-1",
+  }), /justificación/);
+  assert.equal(
+    (await prisma.cashSession.findUniqueOrThrow({ where: { id: active.id } })).status,
+    "OPEN",
+  );
+
+  const closed = await closeCashSession({
+    cashSessionId: active.id,
+    countedAmount: reportBefore.expectedAmount,
+    userId: "user-cajero-1",
+  });
+  assert.equal(closed.status, "CLOSED");
+  assert.equal(closed.difference, "0.00");
+
+  await assert.rejects(recordCashMovement({
+    cashSessionId: active.id,
+    type: "INGRESO_MANUAL",
+    amount: "1.00",
+    reason: "No permitido después del cierre",
+    userId: "user-cajero-1",
+  }), /caja ya cerrada/);
+
+  const reopened = await openCashSession({
+    userId: "user-cajero-1",
+    userName: "Cajera de prueba",
+    openingAmount: "300.00",
+  });
+  assert.equal(reopened.status, "OPEN");
+  assert.equal(reopened.openingAmount, "300.00");
+  assert.ok(reopened.sessionNumber > active.sessionNumber);
+
+  await assert.rejects(openCashSession({
+    userId: "user-cajero-1",
+    userName: "Cajera de prueba",
+    openingAmount: "100.00",
+  }), /Ya existe una caja abierta/);
+
+  const finalClosed = await closeCashSession({
+    cashSessionId: reopened.id,
+    denominationCounts: { "100.00": 3 },
+    userId: "user-cajero-1",
+  });
+  assert.equal(finalClosed.countedAmount, "300.00");
+  assert.equal(finalClosed.difference, "0.00");
+}
+
 async function verifyConfiguredDataPath() {
   const databases = await prisma.$queryRawUnsafe<Array<{ file: string }>>("PRAGMA database_list");
   assert.equal(databases[0]?.file, process.env.EXPECTED_SQLITE_PATH);
@@ -277,8 +332,10 @@ async function main() {
       await verifyProductCreationStock();
     } else if (process.argv[2] === "path") {
       await verifyConfiguredDataPath();
+    } else if (process.argv[2] === "cash") {
+      await verifyCashLifecycle();
     } else {
-      throw new Error("La fase debe ser write, verify, products o path.");
+      throw new Error("La fase debe ser write, verify, products, path o cash.");
     }
     console.log(`SQLite persistence ${process.argv[2]}: OK`);
   } finally {

@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { DEFAULT_SALES_LOCATION_ID, store, SaleData, SaleLineData } from "./data-store";
+import { store, SaleData, SaleLineData } from "./data-store";
 import {
   calculateLineTotal,
   sumLineTotals,
@@ -22,7 +22,7 @@ export interface SaleItemInput {
   productId: string;
   quantity: string; // DECIMAL(14,3)
   unitPrice?: string; // Si se omite, usa el precio del producto
-  locationId?: string; // Ubicación de donde sale la carne
+  locationId?: string; // Se acepta por compatibilidad; el stock se descuenta del producto
 }
 
 export interface CreateSaleParams {
@@ -33,14 +33,13 @@ export interface CreateSaleParams {
   cashSessionId?: string;
   userId: string;
   clientOpId?: string; // UUID v4 para idempotencia offline
-  authorizedBy?: string; // Supervisor PIN si excede límite de crédito
+  authorizedBy?: string; // Solo para integraciones; el POS no admite supervisor
 }
 
 export interface VoidSaleParams {
   saleId: string;
   voidReason: string;
   voidedBy: string;
-  supervisorPin?: string;
 }
 
 function mapPersistedSale(
@@ -103,31 +102,6 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
       }));
       const total = sumLineTotals(items.map((item) => item.lineTotal));
 
-      const locationRequirements = new Map<string, { productName: string; unit: string; quantity: Decimal }>();
-      for (const item of items) {
-        const locationId = item.locationId || DEFAULT_SALES_LOCATION_ID;
-        const key = `${item.product.id}:${locationId}`;
-        const current = locationRequirements.get(key);
-        locationRequirements.set(key, {
-          productName: item.product.name,
-          unit: item.product.unit,
-          quantity: (current?.quantity ?? new Decimal(0)).plus(item.quantity),
-        });
-      }
-      for (const [key, requirement] of locationRequirements) {
-        const [productId, locationId] = key.split(":");
-        const stock = await tx.stockByLocation.findUnique({
-          where: { productId_locationId: { productId, locationId } },
-        });
-        const available = new Decimal(stock?.quantity.toString() ?? "0");
-        if (requirement.quantity.greaterThan(available)) {
-          const location = await tx.location.findUnique({
-            where: { id: locationId },
-            select: { name: true },
-          });
-          throw new Error(`Stock insuficiente en ${location?.name || "la ubicación de venta"} para ${requirement.productName}. Disponible: ${available.toFixed(3)} ${requirement.unit}, solicitado: ${requirement.quantity.toFixed(3)} ${requirement.unit}. Traslada existencias a esta ubicación antes de cobrar.`);
-        }
-      }
       const productRequirements = new Map<string, { productName: string; unit: string; quantity: Decimal; available: Decimal }>();
       for (const item of items) {
         const current = productRequirements.get(item.product.id);
@@ -154,7 +128,7 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
         if ((customer.status === "BLOCKED" || !check.allowed) && !params.authorizedBy) {
           throw new Error(customer.status === "BLOCKED"
             ? "El cliente está BLOQUEADO por morosidad o límite excedido."
-            : `La venta excede el límite de crédito en RD$ ${check.exceededAmount}. Requiere autorización de supervisor.`);
+            : `La venta excede el límite de crédito en RD$ ${check.exceededAmount}. En modo unitario no se permiten exceder el límite; ajusta el monto o selecciona otro cliente.`);
         }
       } else if (params.customerId) {
         customer = await tx.customer.findUnique({ where: { id: params.customerId } });
@@ -207,22 +181,9 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
           currentStock: new Decimal(productBefore.currentStock.toString()).minus(quantity).toFixed(3),
         }));
 
-        const locationId = item.locationId || DEFAULT_SALES_LOCATION_ID;
-        const locationStockUpdate = await tx.stockByLocation.updateMany({
-          where: {
-            productId: item.product.id,
-            locationId,
-            quantity: { gte: quantity },
-          },
-          data: { quantity: { decrement: quantity } },
-        });
-        if (locationStockUpdate.count === 0) {
-          throw new Error(`Stock insuficiente en la ubicación para ${item.product.name}`);
-        }
         await tx.inventoryMovement.create({
           data: {
             productId: item.product.id,
-            fromLocationId: locationId,
             type: "SALIDA",
             quantity: item.quantity,
             referenceType: "SALE",
@@ -237,23 +198,24 @@ async function createPersistedSale(params: CreateSaleParams): Promise<SaleData> 
       if (params.paymentType === "CONTADO" && (!params.paymentMethod || params.paymentMethod === "EFECTIVO")) {
         const cashSession = cashSessionId
           ? await tx.cashSession.findUnique({ where: { id: cashSessionId } })
-          : await tx.cashSession.findFirst({ where: { status: "OPEN" } });
-        if (cashSession?.status === "OPEN") {
-          cashSessionId = cashSession.id;
-          await tx.cashMovement.create({
-            data: {
-              cashSessionId,
-              type: "VENTA_EFECTIVO",
-              amount: total,
-              reason: `Venta en mostrador #${sale.number}`,
-              userId: params.userId,
-            },
-          });
-          await tx.cashSession.update({
-            where: { id: cashSessionId },
-            data: { expectedAmount: new Decimal(cashSession.expectedAmount.toString()).plus(total).toFixed(2) },
-          });
+          : await tx.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } });
+        if (cashSession?.status !== "OPEN") {
+          throw new Error("Debe abrir una caja antes de registrar ventas en efectivo");
         }
+        cashSessionId = cashSession.id;
+        await tx.cashMovement.create({
+          data: {
+            cashSessionId,
+            type: "VENTA_EFECTIVO",
+            amount: total,
+            reason: `Venta en mostrador #${sale.number}`,
+            userId: params.userId,
+          },
+        });
+        await tx.cashSession.update({
+          where: { id: cashSessionId },
+          data: { expectedAmount: new Decimal(cashSession.expectedAmount.toString()).plus(total).toFixed(2) },
+        });
       } else if (params.paymentType === "CREDITO" && customer) {
         await tx.customerLedger.create({
           data: {
@@ -362,18 +324,11 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
   }
 
   const requestedByProduct = new Map<string, Decimal>();
-  const requestedByLocation = new Map<string, Decimal>();
   for (const item of params.lines) {
     const quantity = validateAndParseQty(item.quantity);
-    const locationId = item.locationId || DEFAULT_SALES_LOCATION_ID;
-    const locationKey = `${item.productId}:${locationId}`;
     requestedByProduct.set(
       item.productId,
       (requestedByProduct.get(item.productId) || new Decimal(0)).plus(quantity),
-    );
-    requestedByLocation.set(
-      locationKey,
-      (requestedByLocation.get(locationKey) || new Decimal(0)).plus(quantity),
     );
   }
   for (const [productId, requested] of requestedByProduct) {
@@ -382,16 +337,6 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
     const available = new Decimal(product.currentStock);
     if (requested.greaterThan(available)) {
       throw new Error(`Stock insuficiente para ${product.name}. Disponible: ${available.toFixed(3)} ${product.unit}, solicitado: ${requested.toFixed(3)} ${product.unit}`);
-    }
-  }
-  for (const [key, requested] of requestedByLocation) {
-    const [productId, locationId] = key.split(":");
-    const product = store.getProductById(productId);
-    if (!product) continue;
-    const available = new Decimal(store.getStockByLocation(productId, locationId)?.quantity || "0");
-    if (requested.greaterThan(available)) {
-      const locationName = store.getLocationById(locationId)?.name || "la ubicación de venta";
-      throw new Error(`Stock insuficiente en ${locationName} para ${product.name}. Disponible: ${available.toFixed(3)} ${product.unit}, solicitado: ${requested.toFixed(3)} ${product.unit}. Traslada existencias a esta ubicación antes de cobrar.`);
     }
   }
 
@@ -410,7 +355,7 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
 
     const creditCheck = await checkCustomerCredit(customer.id, totalAmount, !!params.authorizedBy);
     if (!creditCheck.allowed && !params.authorizedBy) {
-      throw new Error(creditCheck.reason || "Límite de crédito excedido. Requiere autorización de supervisor.");
+      throw new Error(creditCheck.reason || "Límite de crédito excedido. En modo unitario no se permiten exceder el límite.");
     }
   }
 
@@ -435,13 +380,23 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
     lines: calculatedLines,
   };
 
+  const requiresCashSession = params.paymentType === "CONTADO"
+    && (!params.paymentMethod || params.paymentMethod === "EFECTIVO");
+  const cashSession = requiresCashSession
+    ? params.cashSessionId
+      ? store.getCashSessions().find((session) => session.id === params.cashSessionId)
+      : store.getActiveCashSession()
+    : null;
+  if (requiresCashSession && cashSession?.status !== "OPEN") {
+    throw new Error("Debe abrir una caja antes de registrar ventas en efectivo");
+  }
+
   store.createSale(sale);
 
   // 5. Descontar inventario para cada producto vendido
   for (const item of params.lines) {
     await recordInventoryMovement({
       productId: item.productId,
-      fromLocationId: item.locationId || DEFAULT_SALES_LOCATION_ID, // Mostrador por defecto
       type: "SALIDA",
       quantity: item.quantity,
       referenceType: "SALE",
@@ -453,21 +408,15 @@ export async function createSale(params: CreateSaleParams): Promise<SaleData> {
   }
 
   // 6. Impactar Caja o Cuenta Corriente según el método de pago
-  if (params.paymentType === "CONTADO" && (!params.paymentMethod || params.paymentMethod === "EFECTIVO")) {
-    const cashSession = params.cashSessionId
-      ? store.getCashSessions().find((s) => s.id === params.cashSessionId)
-      : store.getActiveCashSession();
-
-    if (cashSession && cashSession.status === "OPEN") {
-      await recordCashMovement({
-        cashSessionId: cashSession.id,
-        type: "VENTA_EFECTIVO",
-        amount: totalAmount,
-        reason: `Venta en mostrador #${sale.number}`,
-        userId: params.userId,
-      });
-      sale.cashSessionId = cashSession.id;
-    }
+  if (requiresCashSession && cashSession) {
+    await recordCashMovement({
+      cashSessionId: cashSession.id,
+      type: "VENTA_EFECTIVO",
+      amount: totalAmount,
+      reason: `Venta en mostrador #${sale.number}`,
+      userId: params.userId,
+    });
+    sale.cashSessionId = cashSession.id;
   } else if (params.paymentType === "CREDITO" && params.customerId) {
     await recordCustomerLedgerMovement({
       customerId: params.customerId,
@@ -527,18 +476,9 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
           previousStock: product.currentStock.toString(),
           currentStock: newStock.toFixed(3),
         }));
-        const stock = await tx.stockByLocation.findUnique({
-          where: { productId_locationId: { productId: product.id, locationId: DEFAULT_SALES_LOCATION_ID } },
-        });
-        await tx.stockByLocation.upsert({
-          where: { productId_locationId: { productId: product.id, locationId: DEFAULT_SALES_LOCATION_ID } },
-          create: { productId: product.id, locationId: DEFAULT_SALES_LOCATION_ID, quantity: quantity.toFixed(3) },
-          update: { quantity: new Decimal(stock?.quantity.toString() ?? "0").plus(quantity).toFixed(3) },
-        });
         await tx.inventoryMovement.create({
           data: {
             productId: product.id,
-            toLocationId: DEFAULT_SALES_LOCATION_ID,
             type: "DEVOLUCION",
             quantity: quantity.toFixed(3),
             referenceType: "VOID",
@@ -624,7 +564,6 @@ export async function voidSale(params: VoidSaleParams): Promise<SaleData> {
   for (const line of sale.lines) {
     await recordInventoryMovement({
       productId: line.productId,
-      toLocationId: DEFAULT_SALES_LOCATION_ID,
       type: "DEVOLUCION",
       quantity: line.quantity,
       referenceType: "VOID",

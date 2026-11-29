@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   const [session, allSessions] = await Promise.all([
     sessionId
       ? prisma.cashSession.findUnique({ where: { id: sessionId } })
-      : prisma.cashSession.findFirst({ where: { status: "OPEN" } }),
+      : prisma.cashSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } })
+        .then((openSession) => openSession ?? prisma.cashSession.findFirst({ orderBy: { openedAt: "desc" } })),
     prisma.cashSession.findMany({
       orderBy: { openedAt: "desc" },
       take: 20,

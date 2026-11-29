@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Decimal from "decimal.js";
-import { Scale, X, Check, Sparkles } from "lucide-react";
+import { Scale, X, Check } from "lucide-react";
 import { TactileNumpad } from "./TactileNumpad";
-import { calculateLineTotal, formatCurrencyRD, QTY_RE, validateAndParseQty } from "@/lib/money";
+import { calculateLineTotal, formatCurrencyRD, formatStockQuantity, QTY_RE, validateAndParseQty } from "@/lib/money";
 import { MeatBadge } from "@/lib/icons/meat-icons";
 
 interface WeightInputModalProps {
@@ -66,7 +66,7 @@ export function WeightInputModal({
                   {product.code}
                 </span>
                 <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-md">
-                  Disponible en {locationName}: {product.currentStock} {product.unit}
+                  Disponible en {locationName}: {formatStockQuantity(product.currentStock, product.allowsDecimals)} {product.unit}
                 </span>
               </div>
               <h3 className="font-extrabold text-slate-900 text-base leading-tight">
@@ -87,7 +87,7 @@ export function WeightInputModal({
 
         {exceedsAvailable && (
           <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
-            Solo hay {product.currentStock} {product.unit} disponibles en {locationName}.
+            Solo hay {formatStockQuantity(product.currentStock, product.allowsDecimals)} {product.unit} disponibles en {locationName}.
           </p>
         )}
 

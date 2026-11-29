@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
@@ -123,7 +123,7 @@ export async function sendStockTransitionPushes(notifications: QueuedStockNotifi
   }
 
   try {
-    webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+    setVapidDetails(config.subject, config.publicKey, config.privateKey);
   } catch (error) {
     console.error("La configuración VAPID no es válida; no se pudieron enviar alertas de inventario.", error);
     return;
@@ -140,7 +140,7 @@ export async function sendStockTransitionPushes(notifications: QueuedStockNotifi
     const userNotifications = notificationsByUser.get(subscription.userId) || [];
     for (const notification of userNotifications) {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },

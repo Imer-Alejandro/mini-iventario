@@ -31,7 +31,8 @@ export async function POST(request: Request) {
     const sale = await createSale({
       ...body,
       userId: auth.user.id,
-      authorizedBy: auth.user.permissions.includes("CREDITO.EXCEDER_LIMITE") ? auth.user.id : undefined,
+      // Modo unitario: no se admiten autorizaciones de supervisor desde el POS.
+      authorizedBy: undefined,
     });
     return NextResponse.json(sale, { status: 201 });
   } catch (error: unknown) {

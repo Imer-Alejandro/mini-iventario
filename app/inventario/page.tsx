@@ -105,7 +105,9 @@ export default function InventarioPage() {
   const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
   const [isMermaModalOpen, setIsMermaModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
-  const [transferPicker, setTransferPicker] = useState<"product" | "origin" | "destination" | null>(null);
+  const [transferPicker, setTransferPicker] = useState<
+    "product" | "origin" | "destination" | "entry-product" | "entry-location" | null
+  >(null);
   const [transferPickerSearch, setTransferPickerSearch] = useState("");
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [editingLocationId, setEditingLocationId] = useState<string | null>(null);
@@ -122,7 +124,6 @@ export default function InventarioPage() {
   const [entryProduct, setEntryProduct] = useState("");
   const [entryLocation, setEntryLocation] = useState("");
   const [entryQty, setEntryQty] = useState("");
-  const [entryUnitCost, setEntryUnitCost] = useState("");
   const [entryReason, setEntryReason] = useState("Entrada de mercancía");
 
   // Form states para Merma
@@ -348,7 +349,6 @@ export default function InventarioPage() {
     setEntryProduct("");
     setEntryLocation(locations.find((location) => location.status === "ACTIVE")?.id || "");
     setEntryQty("");
-    setEntryUnitCost("");
     setEntryReason("Entrada de mercancía");
     setActionError(null);
     setIsEntryModalOpen(true);
@@ -360,6 +360,11 @@ export default function InventarioPage() {
       setActionError(null);
       if (!entryProduct) {
         setActionError("Seleccione el producto que ingresó.");
+        return;
+      }
+      const selectedProduct = activeProducts.find((product) => product.id === entryProduct);
+      if (!selectedProduct) {
+        setActionError("Seleccione un producto activo.");
         return;
       }
       if (!entryLocation) {
@@ -379,7 +384,7 @@ export default function InventarioPage() {
           productId: entryProduct,
           toLocationId: entryLocation,
           quantity: entryQty,
-          unitCost: entryUnitCost || undefined,
+          unitCost: selectedProduct.cost || undefined,
           reason: entryReason.trim() || undefined,
         }),
       });
@@ -388,7 +393,6 @@ export default function InventarioPage() {
 
       setIsEntryModalOpen(false);
       setEntryQty("");
-      setEntryUnitCost("");
       await fetchInventory();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "No se pudo registrar la entrada.");
@@ -514,6 +518,24 @@ export default function InventarioPage() {
     stockByLocationMap.get(`${productId}:${locationId}`) || "0.000";
   const activeLocations = locations.filter((location) => location.status === "ACTIVE");
   const activeProducts = products.filter((product) => product.status === "ACTIVE");
+  const selectedEntryProduct = activeProducts.find((product) => product.id === entryProduct);
+  const selectedEntryLocation = activeLocations.find((location) => location.id === entryLocation);
+  const pickerSearch = transferPickerSearch.trim().toLowerCase();
+  const productPickerActive = transferPicker === "product" || transferPicker === "entry-product";
+  const entryPickerActive = transferPicker === "entry-product" || transferPicker === "entry-location";
+  const pickerProducts = (transferPicker === "entry-product" ? activeProducts : products).filter((product) => {
+    const matchesSearch =
+      product.name.toLowerCase().includes(pickerSearch) || product.code.toLowerCase().includes(pickerSearch);
+    return matchesSearch && (
+      transferPicker === "entry-product" || Number(getLocationStock(product.id, fromLoc)) > 0
+    );
+  });
+  const pickerLocations = activeLocations.filter((location) => {
+    const matchesSearch = location.name.toLowerCase().includes(pickerSearch);
+    if (transferPicker === "entry-location") return matchesSearch;
+    const allowed = transferPicker === "origin" ? location.id !== toLoc : location.id !== fromLoc;
+    return allowed && matchesSearch;
+  });
   const visibleProducts = filteredProducts.filter(
     (product) =>
       selectedLocationId === "ALL" ||
@@ -537,6 +559,11 @@ export default function InventarioPage() {
   };
 
   const openTransferPicker = (picker: "product" | "origin" | "destination") => {
+    setTransferPickerSearch("");
+    setTransferPicker(picker);
+  };
+
+  const openEntryPicker = (picker: "entry-product" | "entry-location") => {
     setTransferPickerSearch("");
     setTransferPicker(picker);
   };
@@ -1479,63 +1506,79 @@ export default function InventarioPage() {
               </p>
             )}
 
-            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
-              Producto ingresado
-              <select
-                value={entryProduct}
-                onChange={(event) => setEntryProduct(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500"
+            <div className="space-y-1.5">
+              <span className="block text-xs font-bold text-slate-700">Producto ingresado</span>
+              <button
+                type="button"
+                onClick={() => openEntryPicker("entry-product")}
+                disabled={activeProducts.length === 0}
+                className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition hover:border-emerald-300 hover:bg-white focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <option value="">Seleccione un producto...</option>
-                {activeProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.code} · {product.name} ({product.currentStock} {product.unit})
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
-              Ubicación de destino
-              <select
-                value={entryLocation}
-                onChange={(event) => setEntryLocation(event.target.value)}
-                disabled={activeLocations.length === 0}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500 disabled:opacity-60"
-              >
-                <option value="">Seleccione una ubicación...</option>
-                {activeLocations.map((location) => (
-                  <option key={location.id} value={location.id}>{location.name}</option>
-                ))}
-              </select>
-            </label>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1.5 text-xs font-bold text-slate-700">
-                Cantidad ({products.find((product) => product.id === entryProduct)?.unit || "unidad"})
-                <input
-                  type="number"
-                  min="0"
-                  step={products.find((product) => product.id === entryProduct)?.allowsDecimals === false ? "1" : "0.001"}
-                  value={entryQty}
-                  onChange={(event) => setEntryQty(event.target.value)}
-                  placeholder="Ej. 5.000"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500"
-                />
-              </label>
-              <label className="block space-y-1.5 text-xs font-bold text-slate-700">
-                Costo unitario (opcional)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.0001"
-                  value={entryUnitCost}
-                  onChange={(event) => setEntryUnitCost(event.target.value)}
-                  placeholder="RD$"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-900 outline-none focus:border-emerald-500"
-                />
-              </label>
+                {selectedEntryProduct ? (
+                  <>
+                    <MeatBadge iconId={selectedEntryProduct.iconId} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-slate-900">{selectedEntryProduct.name}</span>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {selectedEntryProduct.code} · {selectedEntryProduct.currentStock} {selectedEntryProduct.unit} en stock
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <span className="flex-1 text-sm font-medium text-slate-400">Seleccione un producto...</span>
+                )}
+                <Search className="h-4 w-4 shrink-0 text-emerald-700" />
+              </button>
             </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-bold text-slate-700">Ubicación de destino</span>
+              <button
+                type="button"
+                onClick={() => openEntryPicker("entry-location")}
+                disabled={activeLocations.length === 0}
+                className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition hover:border-emerald-300 hover:bg-white focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {selectedEntryLocation ? (
+                  <>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                      <MapPin className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{selectedEntryLocation.name}</span>
+                  </>
+                ) : (
+                  <span className="flex-1 text-sm font-medium text-slate-400">Seleccione una ubicación...</span>
+                )}
+                <Search className="h-4 w-4 shrink-0 text-emerald-700" />
+              </button>
+            </div>
+
+            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+              Cantidad ({selectedEntryProduct?.unit || "unidad"})
+              <input
+                type="number"
+                min="0"
+                step={selectedEntryProduct?.allowsDecimals === false ? "1" : "0.001"}
+                value={entryQty}
+                onChange={(event) => setEntryQty(event.target.value)}
+                placeholder="Ej. 5.000"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500"
+              />
+            </label>
+
+            {selectedEntryProduct && (
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-900">
+                Costo unitario del producto:{" "}
+                <span className="font-mono font-bold">
+                  {selectedEntryProduct.cost
+                    ? formatCurrencyRD(Number(selectedEntryProduct.cost))
+                    : "Sin costo registrado"}
+                </span>
+                <span className="mt-0.5 block text-[11px] font-medium text-emerald-700">
+                  La entrada no permite cambiarlo, para que el mismo artículo siempre mantenga un solo costo.
+                </span>
+              </div>
+            )}
 
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Motivo (opcional)
@@ -1823,16 +1866,24 @@ export default function InventarioPage() {
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200/70 bg-slate-50/80 p-5">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">Traslado</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-700">
+                  {entryPickerActive ? "Entrada" : "Traslado"}
+                </span>
                 <h3 id="transfer-picker-title" className="mt-1 text-lg font-black text-slate-900">
-                  {transferPicker === "product"
+                  {productPickerActive
                     ? "Seleccionar producto"
+                    : transferPicker === "entry-location"
+                    ? "Seleccionar ubicación de destino"
                     : transferPicker === "origin"
                     ? "Seleccionar origen"
                     : "Seleccionar destino"}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  {transferPicker === "product"
+                  {transferPicker === "entry-product"
+                    ? "Elige el producto que ingresó. Su costo es fijo y no se puede cambiar en la entrada."
+                    : transferPicker === "entry-location"
+                    ? "Elige una ubicación activa donde se almacenará el producto."
+                    : productPickerActive
                     ? `Productos con existencias en ${locations.find((location) => location.id === fromLoc)?.name || "el origen"}`
                     : "Elige una ubicación activa para este movimiento."}
                 </p>
@@ -1854,107 +1905,111 @@ export default function InventarioPage() {
                 type="search"
                 value={transferPickerSearch}
                 onChange={(event) => setTransferPickerSearch(event.target.value)}
-                placeholder={transferPicker === "product" ? "Buscar producto..." : "Buscar ubicación..."}
-                aria-label={transferPicker === "product" ? "Buscar productos" : "Buscar ubicaciones"}
+                placeholder={productPickerActive ? "Buscar producto..." : "Buscar ubicación..."}
+                aria-label={productPickerActive ? "Buscar productos" : "Buscar ubicaciones"}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
 
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
-              {transferPicker === "product" ? (
-                products
-                  .filter((product) => {
-                    const query = transferPickerSearch.trim().toLowerCase();
-                    const matchesSearch =
-                      product.name.toLowerCase().includes(query) || product.code.toLowerCase().includes(query);
-                    return matchesSearch && Number(getLocationStock(product.id, fromLoc)) > 0;
-                  })
-                  .map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => {
+              {productPickerActive ? (
+                pickerProducts.map((product) => (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => {
+                      if (transferPicker === "entry-product") {
+                        setEntryProduct(product.id);
+                        setEntryQty("");
+                      } else {
                         setTransferProduct(product.id);
                         setTransferQty("");
-                        setActionError(null);
-                        setTransferPicker(null);
-                      }}
-                      className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                        transferProduct === product.id
-                          ? "border-emerald-300 bg-emerald-50"
-                          : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <MeatBadge iconId={product.iconId} size="sm" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-extrabold text-slate-900">{product.name}</span>
-                        <span className="text-[10px] font-bold text-slate-400">{product.code}</span>
+                      }
+                      setActionError(null);
+                      setTransferPicker(null);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                      (transferPicker === "entry-product"
+                        ? selectedEntryProduct?.id === product.id
+                        : transferProduct === product.id)
+                        ? "border-emerald-300 bg-emerald-50"
+                        : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <MeatBadge iconId={product.iconId} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-extrabold text-slate-900">{product.name}</span>
+                      <span className="text-[10px] font-bold text-slate-400">{product.code}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-[10px] uppercase tracking-wide text-slate-400">
+                        {transferPicker === "entry-product" ? "Costo fijo" : "Disponible"}
                       </span>
-                      <span className="text-right">
-                        <span className="block text-[10px] uppercase tracking-wide text-slate-400">Disponible</span>
-                        <span className="block font-mono text-xs font-bold text-emerald-700">
-                          {getLocationStock(product.id, fromLoc)} {product.unit}
-                        </span>
+                      <span className="block font-mono text-xs font-bold text-emerald-700">
+                        {transferPicker === "entry-product"
+                          ? product.cost
+                            ? formatCurrencyRD(Number(product.cost))
+                            : "Sin costo"
+                          : `${getLocationStock(product.id, fromLoc)} ${product.unit}`}
                       </span>
-                    </button>
-                  ))
+                    </span>
+                  </button>
+                ))
               ) : (
-                activeLocations
-                  .filter((location) => {
-                    const query = transferPickerSearch.trim().toLowerCase();
-                    const allowed =
-                      transferPicker === "origin"
-                        ? location.id !== toLoc
-                        : location.id !== fromLoc;
-                    return allowed && location.name.toLowerCase().includes(query);
-                  })
-                  .map((location) => (
-                    <button
-                      key={location.id}
-                      type="button"
-                      onClick={() => {
-                        if (transferPicker === "origin") {
-                          setFromLoc(location.id);
-                          if (transferProduct && Number(getLocationStock(transferProduct, location.id)) <= 0) {
-                            setTransferProduct("");
-                            setTransferQty("");
-                          }
-                        } else {
-                          setToLoc(location.id);
+                pickerLocations.map((location) => (
+                  <button
+                    key={location.id}
+                    type="button"
+                    onClick={() => {
+                      if (transferPicker === "entry-location") {
+                        setEntryLocation(location.id);
+                      } else if (transferPicker === "origin") {
+                        setFromLoc(location.id);
+                        if (transferProduct && Number(getLocationStock(transferProduct, location.id)) <= 0) {
+                          setTransferProduct("");
+                          setTransferQty("");
                         }
-                        setActionError(null);
-                        setTransferPicker(null);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-emerald-200 hover:bg-slate-50"
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                        <MapPin className="h-5 w-5" />
-                      </span>
-                      <span className="flex-1 truncate text-sm font-bold text-slate-800">{location.name}</span>
-                      <span className="text-[10px] font-black uppercase tracking-wide text-emerald-700">
-                        {location.id === fromLoc ? "Origen actual" : location.id === toLoc ? "Destino actual" : "Elegir"}
-                      </span>
-                    </button>
-                  ))
+                      } else {
+                        setToLoc(location.id);
+                      }
+                      setActionError(null);
+                      setTransferPicker(null);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-emerald-200 hover:bg-slate-50"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                      <MapPin className="h-5 w-5" />
+                    </span>
+                    <span className="flex-1 truncate text-sm font-bold text-slate-800">{location.name}</span>
+                    <span className="text-[10px] font-black uppercase tracking-wide text-emerald-700">
+                      {transferPicker === "entry-location"
+                        ? location.id === entryLocation
+                          ? "Seleccionada"
+                          : "Elegir"
+                        : location.id === fromLoc
+                        ? "Origen actual"
+                        : location.id === toLoc
+                        ? "Destino actual"
+                        : "Elegir"}
+                    </span>
+                  </button>
+                ))
               )}
 
-              {transferPicker === "product" &&
-                products.filter(
-                  (product) =>
-                    Number(getLocationStock(product.id, fromLoc)) > 0 &&
-                    (product.name.toLowerCase().includes(transferPickerSearch.trim().toLowerCase()) ||
-                      product.code.toLowerCase().includes(transferPickerSearch.trim().toLowerCase())),
-                ).length === 0 && (
-                  <p className="py-8 text-center text-sm font-semibold text-slate-500">
-                    No hay productos con existencias que coincidan en esta ubicación.
-                  </p>
-                )}
-              {transferPicker !== "product" &&
-                activeLocations.filter((location) => location.id !== (transferPicker === "origin" ? toLoc : fromLoc)).length === 0 && (
-                  <p className="py-8 text-center text-sm font-semibold text-slate-500">
-                    No hay otra ubicación activa disponible para este traslado.
-                  </p>
-                )}
+              {productPickerActive && pickerProducts.length === 0 && (
+                <p className="py-8 text-center text-sm font-semibold text-slate-500">
+                  {transferPicker === "entry-product"
+                    ? "No hay productos activos que coincidan con la búsqueda."
+                    : "No hay productos con existencias que coincidan en esta ubicación."}
+                </p>
+              )}
+              {!productPickerActive && pickerLocations.length === 0 && (
+                <p className="py-8 text-center text-sm font-semibold text-slate-500">
+                  {transferPicker === "entry-location"
+                    ? "No hay ubicaciones activas que coincidan con la búsqueda."
+                    : "No hay otra ubicación activa disponible para este traslado."}
+                </p>
+              )}
             </div>
           </section>
         </div>

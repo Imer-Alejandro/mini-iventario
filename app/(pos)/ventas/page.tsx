@@ -12,13 +12,11 @@ import {
   User,
   ShoppingBag,
   Banknote,
-  Sparkles,
-  Clock,
   Keyboard,
   ArrowRight,
   X,
 } from "lucide-react";
-import { formatCurrencyRD, calculateLineTotal, sumLineTotals, sumQuantities } from "@/lib/money";
+import { formatCurrencyRD, formatStockQuantity, calculateLineTotal, sumLineTotals, sumQuantities } from "@/lib/money";
 import { WeightInputModal } from "@/app/components/WeightInputModal";
 import { PaymentModal } from "@/app/components/PaymentModal";
 import { ThermalTicketModal } from "@/app/components/ThermalTicketModal";
@@ -62,18 +60,6 @@ interface Customer {
   status: string;
 }
 
-interface Location {
-  id: string;
-  name: string;
-  status: "ACTIVE" | "INACTIVE";
-}
-
-interface StockByLocation {
-  productId: string;
-  locationId: string;
-  quantity: string;
-}
-
 interface CompletedSale {
   number: number;
   createdAt: string | Date;
@@ -95,9 +81,6 @@ interface CompletedSale {
 export default function PosVentasPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [stockByLocation, setStockByLocation] = useState<StockByLocation[]>([]);
-  const [salesLocationId, setSalesLocationId] = useState("loc-003");
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -132,9 +115,6 @@ export default function PosVentasPage() {
         if (!active) return;
         if (data.products) setProducts(data.products);
         if (data.categories) setCategories(data.categories);
-        if (data.locations) setLocations(data.locations);
-        if (data.stockByLocation) setStockByLocation(data.stockByLocation);
-        if (typeof data.salesLocationId === "string") setSalesLocationId(data.salesLocationId);
         setCatalogError(null);
       })
       .catch((error: unknown) => {
@@ -154,19 +134,14 @@ export default function PosVentasPage() {
   }, []);
 
   const getAvailableStock = (productId: string, excludedCartLineIndex?: number) => {
-    const locationStock = stockByLocation.find(
-      (stock) => stock.productId === productId && stock.locationId === salesLocationId,
-    );
+    const product = products.find((item) => item.id === productId);
     const reserved = cart.reduce((total, line, index) => {
       if (line.productId !== productId || index === excludedCartLineIndex) return total;
       return total.plus(line.quantity);
     }, new Decimal(0));
-    const available = new Decimal(locationStock?.quantity ?? "0").minus(reserved);
+    const available = new Decimal(product?.currentStock ?? "0").minus(reserved);
     return available.gt(0) ? available.toFixed(3) : "0.000";
   };
-
-  const salesLocationName = locations.find((location) => location.id === salesLocationId)?.name
-    || "Mostrador";
 
   // Atajos de teclado para cajeros profesionales (Olive POS / Bitepoint)
   useEffect(() => {
@@ -341,7 +316,6 @@ export default function PosVentasPage() {
     paymentMethod: "EFECTIVO" | "TARJETA";
     paidAmount?: string;
     changeAmount?: string;
-    supervisorPin?: string;
   }) => {
     const clientOpId = saleOperationIdRef.current ?? generateClientOpId();
     saleOperationIdRef.current = clientOpId;
@@ -354,12 +328,10 @@ export default function PosVentasPage() {
         paymentType: params.paymentType,
         paymentMethod: params.paymentMethod,
         userId: "user-cajero-1",
-        authorizedBy: params.supervisorPin ? "user-supervisor-1" : undefined,
         lines: cart.map((c) => ({
           productId: c.productId,
           quantity: c.quantity,
           unitPrice: c.unitPrice,
-          locationId: salesLocationId,
         })),
       }),
     });
@@ -384,13 +356,6 @@ export default function PosVentasPage() {
         ? { ...product, currentStock: new Decimal(product.currentStock).minus(sold).toFixed(3) }
         : product;
     }));
-    setStockByLocation((current) => current.map((stock) => {
-      const sold = stock.locationId === salesLocationId ? soldQuantities.get(stock.productId) : undefined;
-      return sold
-        ? { ...stock, quantity: new Decimal(stock.quantity).minus(sold).toFixed(3) }
-        : stock;
-    }));
-
     // Preparar objeto para ticket térmico
     setCompletedSale({
       ...createdSale,
@@ -484,10 +449,10 @@ export default function PosVentasPage() {
         <div className="lg:col-span-7 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs">
             <span className="font-bold text-sky-900">
-              Despacho de esta venta: {salesLocationName}
+              Ventas usando el stock general del producto
             </span>
             <span className="text-sky-800">
-              Existencia disponible por ubicación
+              Existencia disponible por producto
             </span>
           </div>
           {catalogError && (
@@ -523,13 +488,14 @@ export default function PosVentasPage() {
           </div>
 
           {/* Tarjetas de Producto Táctiles con Meat Icons */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-[calc(100vh-14.5rem)] pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 overflow-y-auto max-h-[calc(100vh-14.5rem)] pr-1">
             {filteredProducts.map((p) => {
               const availableStock = getAvailableStock(p.id);
               const stockNum = parseFloat(availableStock);
               const isLowStock = stockNum <= 10;
               const isCriticalStock = stockNum <= 5;
               const isUnavailable = stockNum <= 0;
+              const stockLabel = `${formatStockQuantity(availableStock, p.allowsDecimals)} ${p.unit}`;
 
               return (
                 <div
@@ -544,60 +510,53 @@ export default function PosVentasPage() {
                       handleSelectProduct(p);
                     }
                   }}
-                  className={`glass-card rounded-3xl p-4 transition-all flex flex-col justify-between group relative select-none ${
-                    isUnavailable ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-95"
+                  className={`glass-card rounded-3xl p-4 transition-all flex flex-col gap-3 group relative select-none min-h-[9.75rem] hover:-translate-y-0.5 hover:shadow-md ${
+                    isUnavailable ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]"
                   }`}
                 >
-                  <div>
-                    {/* Código y Stock */}
-                    <div className="flex items-center justify-between gap-1 mb-2.5">
-                      <span className="text-[10px] font-black text-slate-400 font-mono tracking-wider">
-                        {p.code}
-                      </span>
+                  {/* Código y disponibilidad */}
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="mt-0.5 shrink-0 text-[10px] font-black font-mono tracking-wider text-slate-400">
+                      {p.code}
+                    </span>
+                    <span
+                      title={`Disponible: ${stockLabel}`}
+                      className={`inline-flex min-w-0 max-w-[72%] items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-extrabold ${
+                        isCriticalStock
+                          ? "bg-rose-100/80 text-rose-800 border border-rose-200"
+                          : isLowStock
+                          ? "bg-amber-100/80 text-amber-800 border border-amber-200"
+                          : "bg-emerald-100/60 text-emerald-800 border border-emerald-200/60"
+                      }`}
+                    >
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold flex items-center gap-1 ${
-                          isCriticalStock
-                            ? "bg-rose-100/80 text-rose-800 border border-rose-200"
-                            : isLowStock
-                            ? "bg-amber-100/80 text-amber-800 border border-amber-200"
-                            : "bg-emerald-100/60 text-emerald-800 border border-emerald-200/60"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          isCriticalStock ? "bg-rose-500" : isLowStock ? "bg-amber-500" : "bg-emerald-500"
                         }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isCriticalStock
-                              ? "bg-rose-500"
-                              : isLowStock
-                              ? "bg-amber-500"
-                              : "bg-emerald-500"
-                          }`}
-                        />
-                        Disponible: {availableStock} {p.unit}
-                      </span>
-                    </div>
-
-                    {/* Icono Cárnico Amigable y Nombre del Producto */}
-                    <div className="flex items-center gap-2.5">
-                      <MeatBadge iconId={p.iconId} size="md" />
-                      <h4 className="line-clamp-2 text-xs sm:text-sm font-black leading-snug text-slate-900 transition-colors group-hover:text-emerald-700">
-                        {p.name}
-                      </h4>
-                    </div>
+                      />
+                      <span className="truncate">{stockLabel}</span>
+                    </span>
                   </div>
 
-                  {/* Precio y Botón de Pesar */}
-                  <div className="mt-3.5 pt-3 border-t border-slate-100/80 flex items-center justify-between">
-                    <div>
-                      <span className="text-sm sm:text-base font-black font-mono text-[#0B192C]">
+                  {/* Icono cárnico y nombre */}
+                  <div className="flex items-center gap-3">
+                    <MeatBadge iconId={p.iconId} size="md" />
+                    <h4 className="min-w-0 line-clamp-2 text-xs font-black leading-snug text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-sm">
+                      {p.name}
+                    </h4>
+                  </div>
+
+                  {/* Precio y acción */}
+                  <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100/80 pt-3">
+                    <div className="min-w-0">
+                      <span className="block truncate font-mono text-sm font-black text-[#0B192C] sm:text-base">
                         {formatCurrencyRD(p.price)}
                       </span>
-                      <span className="text-[10px] text-slate-400 block -mt-0.5 font-bold">
-                        por {p.unit}
-                      </span>
+                      <span className="text-[10px] font-bold text-slate-400">por {p.unit}</span>
                     </div>
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/60 text-emerald-700 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-all shadow-xs">
-                      <Scale className="w-4 h-4" />
-                    </div>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/60 bg-emerald-50 text-emerald-700 shadow-xs transition-all group-hover:bg-emerald-600 group-hover:text-white">
+                      <Scale className="h-4 w-4" />
+                    </span>
                   </div>
                 </div>
               );
@@ -937,7 +896,7 @@ export default function PosVentasPage() {
           }}
           product={modalProduct}
           initialQuantity={initialWeight}
-          locationName={salesLocationName}
+          locationName="inventario"
           onConfirm={handleConfirmWeight}
         />
       )}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   Bell,
   Check,
   CheckCheck,
@@ -458,21 +459,6 @@ export function NotificationCenter({ userId, canReceiveStockPush }: Notification
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        aria-label={`Notificaciones pendientes: ${unreadCount}`}
-        title="Notificaciones pendientes"
-        className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-[#0B192C] text-white shadow-xl transition hover:bg-slate-800 lg:bottom-6 lg:right-6"
-      >
-        <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">
-            {unreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        )}
-      </button>
-
       {toast && (
         <div
           role={toastIsError ? "alert" : "status"}
@@ -481,10 +467,22 @@ export function NotificationCenter({ userId, canReceiveStockPush }: Notification
           }`}
         >
           {toastIsError ? <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> : <CircleCheck className="mt-0.5 h-5 w-5 shrink-0" />}
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">{toast.title}</p>
-            <p className="mt-1 break-words text-xs">{toast.message}</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(true);
+              setToast(null);
+            }}
+            title="Abrir centro de notificaciones"
+            className="min-w-0 flex-1 text-left"
+          >
+            <span className="block text-sm font-bold">{toast.title}</span>
+            <span className="mt-1 block break-words text-xs">{toast.message}</span>
+            <span className={`mt-2 inline-flex items-center gap-1 text-[11px] font-bold ${toastIsError ? "text-rose-700" : "text-emerald-700"}`}>
+              Ver notificaciones
+              <ArrowRight className="h-3 w-3" />
+            </span>
+          </button>
           <button type="button" aria-label="Cerrar aviso" onClick={() => setToast(null)} className="rounded-lg p-1 hover:bg-black/5">
             <X className="h-4 w-4" />
           </button>

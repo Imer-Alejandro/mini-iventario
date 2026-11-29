@@ -35,7 +35,8 @@ export async function POST(request: Request) {
           ...payload,
           clientOpId,
           userId: auth.user.id,
-          authorizedBy: auth.user.permissions.includes("CREDITO.EXCEDER_LIMITE") ? auth.user.id : undefined,
+          // Modo unitario: las ventas síncronas/offline no autorizan límites con supervisor.
+          authorizedBy: undefined,
         });
         break;
       }

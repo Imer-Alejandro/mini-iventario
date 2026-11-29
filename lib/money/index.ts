@@ -140,6 +140,17 @@ export function formatQuantity(qtyStr: string, unit: string): string {
 }
 
 /**
+ * Cantidad disponible para mostrar al usuario.
+ * Los productos por unidad no deben verse como "25.000 unidad".
+ */
+export function formatStockQuantity(qtyStr: string, allowsDecimals = true): string {
+  const quantity = new Decimal(qtyStr || "0");
+  return allowsDecimals
+    ? quantity.toFixed(3)
+    : quantity.toDecimalPlaces(0, Decimal.ROUND_DOWN).toFixed(0);
+}
+
+/**
  * Calcula el cambio / devuelta en una venta en efectivo
  */
 export function calculateChange(
