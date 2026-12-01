@@ -13,6 +13,7 @@ if (!hasSingleInstanceLock) {
   let mainWindow;
   let applicationUrl;
   let tray;
+  let hasTray = false;
   let isQuitRequested = false;
   let backgroundNoticeShown = false;
 
@@ -54,6 +55,7 @@ if (!hasSingleInstanceLock) {
         MINI_INVENTARIO_DATA_DIR: dataDirectory,
         DATABASE_URL: `file:${databasePath}`,
       };
+      applyBundledPrismaEngines(serverRoot, runtimeEnv);
 
       await initializeDatabase(serverRoot, runtimeEnv, !fs.existsSync(databasePath));
 
@@ -88,6 +90,37 @@ if (!hasSingleInstanceLock) {
       : path.join(electronDirectory, "..", ".next", "standalone");
   }
 
+  function applyBundledPrismaEngines(serverRoot, runtimeEnv) {
+    const enginesDirectory = path.join(serverRoot, "node_modules", "@prisma", "engines");
+    const engineByBinary = {
+      "debian-openssl-1.1.x": {
+        query: "query-engine-debian-openssl-1.1.x",
+        schema: "schema-engine-debian-openssl-1.1.x",
+      },
+      "debian-openssl-3.0.x": {
+        query: "query-engine-debian-openssl-3.0.x",
+        schema: "schema-engine-debian-openssl-3.0.x",
+      },
+    };
+
+    for (const [binaryTarget, files] of Object.entries(engineByBinary)) {
+      const schemaEnginePath = path.join(enginesDirectory, files.schema);
+      const queryEnginePath = path.join(enginesDirectory, files.query);
+      if (fs.existsSync(schemaEnginePath)) {
+        runtimeEnv.PRISMA_SCHEMA_ENGINE_BINARY = schemaEnginePath;
+      }
+      if (fs.existsSync(queryEnginePath)) {
+        runtimeEnv.PRISMA_QUERY_ENGINE_BINARY = queryEnginePath;
+      }
+      // Prisma elige el binario por la versión de OpenSSL del contenedor Linux;
+      // usamos el primer par completo disponible y lo exponemos por variables.
+      if (fs.existsSync(schemaEnginePath) && fs.existsSync(queryEnginePath)) {
+        console.info(`Motores Prisma locales configurados para ${binaryTarget}.`);
+        break;
+      }
+    }
+  }
+
   function initializeDatabase(serverRoot, runtimeEnv, seedInitialData) {
     const schemaPath = path.join(serverRoot, "prisma", "schema.prisma");
     const prismaCli = path.join(serverRoot, "node_modules", "prisma", "build", "index.js");
@@ -114,8 +147,10 @@ if (!hasSingleInstanceLock) {
   function runNodeScript(scriptPath, args, cwd, runtimeEnv) {
     return new Promise((resolve, reject) => {
       const bootstrap = getNodeBootstrap(scriptPath);
+      const commandDirectory = path.join(runtimeEnv.MINI_INVENTARIO_DATA_DIR ?? cwd, ".runtime");
+      fs.mkdirSync(commandDirectory, { recursive: true });
       const child = spawn(process.execPath, ["-e", bootstrap, ...args], {
-        cwd,
+        cwd: commandDirectory,
         env: { ...runtimeEnv, ELECTRON_RUN_AS_NODE: "1" },
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
@@ -215,6 +250,7 @@ if (!hasSingleInstanceLock) {
       height: 920,
       minWidth: 1024,
       minHeight: 700,
+      icon: getWindowIconPath(),
       autoHideMenuBar: true,
       webPreferences: {
         contextIsolation: true,
@@ -226,6 +262,12 @@ if (!hasSingleInstanceLock) {
 
     mainWindow.on("close", (event) => {
       if (isQuitRequested) return;
+      // Si el entorno Linux no permite crear la bandeja, cerrar la ventana
+      // debe terminar la app en vez de dejarla oculta sin forma de salir.
+      if (!hasTray) {
+        app.quit();
+        return;
+      }
       event.preventDefault();
       mainWindow.hide();
       if (!backgroundNoticeShown && Notification.isSupported()) {
@@ -243,17 +285,33 @@ if (!hasSingleInstanceLock) {
     });
 
     await mainWindow.loadURL(applicationUrl);
-    createTray();
+    try {
+      createTray();
+    } catch (error) {
+      console.warn("No se pudo crear el icono de bandeja; la app seguirá sin él:", error);
+    }
+  }
+
+  function getWindowIconPath() {
+    const isWindows = process.platform === "win32";
+    if (app.isPackaged) {
+      return path.join(process.resourcesPath, isWindows ? "tray-icon.ico" : "tray-icon.png");
+    }
+    return path.join(
+      electronDirectory,
+      "..",
+      "public",
+      isWindows ? "iconoEscritorio.ico" : "iconoLinux.png",
+    );
   }
 
   function createTray() {
-    const iconPath = app.isPackaged
-      ? path.join(process.resourcesPath, "tray-icon.ico")
-      : path.join(electronDirectory, "..", "public", "iconoEscritorio.ico");
+    const iconPath = getWindowIconPath();
     const icon = nativeImage.createFromPath(iconPath);
     if (icon.isEmpty()) throw new Error(`No se pudo cargar el icono de la bandeja: ${iconPath}`);
 
     tray = new Tray(icon);
+    hasTray = true;
     tray.setToolTip("Mini Inventario — monitoreo activo");
     tray.setContextMenu(Menu.buildFromTemplate([
       {

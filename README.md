@@ -29,6 +29,30 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 - Ejecuta `npm run db:backup` para una copia manual. En Windows, `npm run db:backup:install` registra la tarea diaria a las 02:00 para el usuario actual.
 - Para restaurar, detén la aplicación, conserva una copia del archivo actual y reemplázalo con la copia elegida antes de iniciar de nuevo.
 
+## Chromebook HP x360 14c-ca0053dx
+
+El sistema **no usa servidor externo**: Electron inicia el servidor Next embebido en `127.0.0.1` y SQLite vive en la misma Chromebook, dentro del entorno Linux (Crostini).
+
+1. En la Chromebook activa `Configuración → Avanzado → Desarrolladores → Entorno Linux`.
+2. En la PC de desarrollo Windows ejecuta `npm run desktop:linux` para generar `.tar.gz` y `.deb`, o `npm run desktop:linux:deb` solo para el instalador. No necesitas Docker ni WSL para compilar.
+3. Copia `release-desktop/KortaBusiness-0.1.0-x64.tar.gz` a la Chromebook, descomprímelo y ejecuta `./mini-inventario` para probar.
+4. Para la instalación final copia `release-desktop/KortaBusiness-0.1.0-amd64.deb` e instala con `sudo apt install ./KortaBusiness-0.1.0-amd64.deb`.
+5. Opcionalmente valida el paquete generado con `npm run desktop:linux:verify`.
+
+El ejecutable instalado hace esto automáticamente en el **primer arranque**:
+
+- crea `~/.config/Mini Inventario/`;
+- crea `mini-inventario.db`;
+- aplica las 9 migraciones SQLite;
+- siembra categorías, ubicación, productos, clientes y contadores iniciales;
+- inicia el servidor Next embebido en `127.0.0.1` y abre la ventana.
+
+En arranques posteriores conserva la base existente y solo aplica migraciones pendientes. Los backups se crean en `~/.config/Mini Inventario/backups`.
+
+Opcional: para ver la base y los backups desde `Archivos`, exporta `MINI_INVENTARIO_DATA_DIR=/mnt/chromeos/MyFiles/mini-inventario-data` antes de iniciar la app. El directorio se crea automáticamente si no existe.
+
+Docker sigue disponible como alternativa de compilación con `npm run desktop:linux:docker`, pero no es necesario. También puedes ejecutar `npm ci && npm run desktop:linux` directamente desde la Terminal de Linux de la Chromebook. En cualquier caso, la app instalada no usa Docker ni servidor externo.
+
 ## Acceso, usuarios y permisos
 
 - En una instalación sin usuarios, abre la aplicación y crea la primera cuenta administradora desde la pantalla de configuración. Solo es posible completar este paso una vez.

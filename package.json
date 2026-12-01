@@ -3,13 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "main": "electron/main.mjs",
+  "desktopName": "com.kortabusiness.miniinventario.desktop",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "desktop:prepare": "npm run build && node scripts/prepare-desktop.mjs",
+    "desktop:prepare:linux": "npm run build && node scripts/prepare-linux-prisma.mjs && node scripts/prepare-desktop.mjs",
     "desktop:run": "electron .",
     "desktop:installer": "npm run desktop:prepare && electron-builder --win nsis",
+    "desktop:linux": "npm run desktop:prepare:linux && electron-builder --linux tar.gz --x64 && electron-builder --linux --dir --x64 && node scripts/build-deb.mjs",
+    "desktop:linux:tar": "npm run desktop:prepare:linux && electron-builder --linux tar.gz --x64",
+    "desktop:linux:deb": "npm run desktop:prepare:linux && electron-builder --linux --dir --x64 && node scripts/build-deb.mjs",
+    "desktop:linux:docker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-linux-docker.ps1",
+    "desktop:linux:verify": "node scripts/verify-deb.mjs",
     "lint": "eslint",
     "test": "node scripts/run-tests.mjs && node scripts/test-sqlite.mjs",
     "db:migrate": "prisma migrate deploy",
@@ -75,8 +82,59 @@
       {
         "from": "public/iconoEscritorio.ico",
         "to": "tray-icon.ico"
+      },
+      {
+        "from": "public/iconoLinux.png",
+        "to": "tray-icon.png"
       }
     ],
+    "linux": {
+      "target": [
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/iconoLinux.png",
+      "category": "Utility",
+      "synopsis": "Control de inventario, ventas y caja en un solo equipo",
+      "description": "Aplicación local de inventario, POS y arqueo de caja con SQLite embebido.",
+      "maintainer": "Korta Business <soporte@kortabusiness.com>",
+      "vendor": "Korta Business",
+      "syncDesktopName": true,
+      "artifactName": "KortaBusiness-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "packageCategory": "utils",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "libxkbcommon0",
+        "libatk-bridge2.0-0",
+        "libatspi2.0-0",
+        "libgbm1",
+        "libdrm2",
+        "libcups2",
+        "libasound2",
+        "libuuid1",
+        "libsecret-1-0",
+        "xdg-utils"
+      ],
+      "recommends": [
+        "libappindicator3-1"
+      ]
+    },
     "win": {
       "icon": "public/iconoEscritorio.ico",
       "target": [
