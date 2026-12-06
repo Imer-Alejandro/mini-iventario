@@ -145,13 +145,13 @@ export function MeatBadge({ iconId, size = "md", className = "" }: MeatBadgeProp
 
   return (
     <div
-      className={`inline-flex items-center justify-center border shrink-0 shadow-xs overflow-hidden ${iconDef.bgClass} ${iconDef.borderClass} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex aspect-square items-center justify-center overflow-hidden border shrink-0 shadow-xs ${iconDef.bgClass} ${iconDef.borderClass} ${sizeClasses[size]} ${className}`}
       title={iconDef.name}
     >
       <img
         src={iconDef.src}
         alt={iconDef.name}
-        className={`${imageSizes[size]} object-contain pointer-events-none select-none`}
+        className={`${imageSizes[size]} block max-h-full max-w-full object-contain pointer-events-none select-none`}
         draggable={false}
       />
     </div>

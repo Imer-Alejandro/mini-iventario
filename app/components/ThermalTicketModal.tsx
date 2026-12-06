@@ -65,11 +65,10 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
           <div className="receipt-print bg-white p-6 rounded-2xl shadow-sm border border-slate-200/90 w-full font-mono text-xs text-slate-800 space-y-3 leading-relaxed">
             {/* Encabezado del Comercio */}
             <div className="text-center border-b border-dashed border-slate-300 pb-3">
-              <h2 className="text-base font-black text-slate-900 tracking-wider">KORTA BUSINESS</h2>
-              <p className="text-[10px] text-slate-500 font-sans font-bold">Carnicería & Cortes Selectos</p>
-              <p className="text-[10px] text-slate-500">RNC: 1-31-98765-4</p>
-              <p className="text-[10px] text-slate-500">Av. 27 de Febrero #204, Santo Domingo</p>
-              <p className="text-[10px] text-slate-500">Tel: (809) 555-0199</p>
+              <h2 className="text-base font-black text-slate-900 tracking-wider">SupliCarne El Cerro</h2>
+              <p className="text-[10px] text-slate-500">Tel: 8492125916</p>
+              <p className="text-[10px] text-slate-500">Calle Gaston Fernando Deligne</p>
+              <p className="text-[10px] text-slate-500">Frente a la iglesia Dios con propósito</p>
             </div>
 
             {/* Metadatos de la Venta */}
@@ -123,10 +122,6 @@ export function ThermalTicketModal({ isOpen, onClose, sale }: ThermalTicketModal
                 <span className="min-w-0 break-words text-right font-mono tabular-nums leading-tight">
                   {formatCurrencyRD(sale.total)}
                 </span>
-              </div>
-              <div className="flex min-w-0 justify-between gap-2 text-[10px] text-slate-500">
-                <span className="min-w-0 break-words pr-2">ITBIS (0% tasa cero en carnes):</span>
-                <span className="shrink-0 font-mono tabular-nums">RD$ 0.00</span>
               </div>
               <div className="flex min-w-0 justify-between gap-2 border-t border-slate-300 pt-1.5 font-black text-slate-900">
                 <span className="shrink-0">TOTAL:</span>

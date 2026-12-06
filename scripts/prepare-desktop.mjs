@@ -26,6 +26,7 @@ for (const entry of readdirSync(standaloneRoot)) {
     rmSync(path.join(standaloneRoot, entry), { force: true });
   }
 }
+rmSync(path.join(standaloneRoot, ".next", "cache"), { recursive: true, force: true });
 
 copy("public");
 copy(".next/static", ".next/static");

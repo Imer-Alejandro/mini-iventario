@@ -63,6 +63,8 @@ if (!hasSingleInstanceLock) {
       process.env.NODE_ENV = "production";
       process.env.MINI_INVENTARIO_DATA_DIR = dataDirectory;
       process.env.DATABASE_URL = runtimeEnv.DATABASE_URL;
+      process.env.PRISMA_QUERY_ENGINE_BINARY = runtimeEnv.PRISMA_QUERY_ENGINE_BINARY;
+      process.env.PRISMA_SCHEMA_ENGINE_BINARY = runtimeEnv.PRISMA_SCHEMA_ENGINE_BINARY;
       process.env.PORT = String(port);
       process.env.HOSTNAME = "127.0.0.1";
 
@@ -90,35 +92,76 @@ if (!hasSingleInstanceLock) {
       : path.join(electronDirectory, "..", ".next", "standalone");
   }
 
-  function applyBundledPrismaEngines(serverRoot, runtimeEnv) {
-    const enginesDirectory = path.join(serverRoot, "node_modules", "@prisma", "engines");
-    const engineByBinary = {
-      "debian-openssl-1.1.x": {
-        query: "query-engine-debian-openssl-1.1.x",
-        schema: "schema-engine-debian-openssl-1.1.x",
-      },
-      "debian-openssl-3.0.x": {
-        query: "query-engine-debian-openssl-3.0.x",
-        schema: "schema-engine-debian-openssl-3.0.x",
-      },
-    };
+  function resolveLinuxBinaryTarget() {
+    if (process.platform !== "linux") return null;
+    const ssl3Paths = [
+      "/lib/x86_64-linux-gnu/libssl.so.3",
+      "/usr/lib/x86_64-linux-gnu/libssl.so.3",
+      "/lib/aarch64-linux-gnu/libssl.so.3",
+      "/usr/lib/aarch64-linux-gnu/libssl.so.3",
+    ];
+    if (ssl3Paths.some((candidate) => fs.existsSync(candidate))) return "debian-openssl-3.0.x";
+    return "debian-openssl-1.1.x";
+  }
 
-    for (const [binaryTarget, files] of Object.entries(engineByBinary)) {
-      const schemaEnginePath = path.join(enginesDirectory, files.schema);
-      const queryEnginePath = path.join(enginesDirectory, files.query);
-      if (fs.existsSync(schemaEnginePath)) {
-        runtimeEnv.PRISMA_SCHEMA_ENGINE_BINARY = schemaEnginePath;
+  function ensureWritableEngine(sourcePath, runtimeEnginesDirectory) {
+    if (!fs.existsSync(sourcePath)) return null;
+    fs.mkdirSync(runtimeEnginesDirectory, { recursive: true });
+    const destinationPath = path.join(runtimeEnginesDirectory, path.basename(sourcePath));
+    try {
+      const sourceStats = fs.statSync(sourcePath);
+      const destinationStats = fs.existsSync(destinationPath) ? fs.statSync(destinationPath) : null;
+      if (!destinationStats || destinationStats.size !== sourceStats.size) {
+        fs.copyFileSync(sourcePath, destinationPath);
       }
-      if (fs.existsSync(queryEnginePath)) {
-        runtimeEnv.PRISMA_QUERY_ENGINE_BINARY = queryEnginePath;
-      }
-      // Prisma elige el binario por la versión de OpenSSL del contenedor Linux;
-      // usamos el primer par completo disponible y lo exponemos por variables.
-      if (fs.existsSync(schemaEnginePath) && fs.existsSync(queryEnginePath)) {
-        console.info(`Motores Prisma locales configurados para ${binaryTarget}.`);
-        break;
-      }
+    } catch {
+      fs.copyFileSync(sourcePath, destinationPath);
     }
+    try {
+      fs.chmodSync(destinationPath, 0o755);
+    } catch {
+      // En Windows no aplica; en Linux el motor debe ser ejecutable.
+    }
+    return destinationPath;
+  }
+
+  function findBundledEngine(serverRoot, fileName) {
+    const candidates = [
+      path.join(serverRoot, "node_modules", "@prisma", "engines", fileName),
+      path.join(serverRoot, "node_modules", ".prisma", "client", fileName),
+      path.join(serverRoot, "node_modules", "prisma", fileName),
+    ];
+    return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+  }
+
+  function applyBundledPrismaEngines(serverRoot, runtimeEnv) {
+    const runtimeEnginesDirectory = path.join(
+      runtimeEnv.MINI_INVENTARIO_DATA_DIR ?? app.getPath("userData"),
+      "runtime-engines",
+    );
+    const preferredTarget = resolveLinuxBinaryTarget();
+    const targets = preferredTarget
+      ? [preferredTarget, ...["debian-openssl-3.0.x", "debian-openssl-1.1.x"].filter((t) => t !== preferredTarget)]
+      : ["debian-openssl-3.0.x", "debian-openssl-1.1.x"];
+
+    for (const binaryTarget of targets) {
+      const schemaSource = findBundledEngine(serverRoot, `schema-engine-${binaryTarget}`);
+      const querySource = findBundledEngine(serverRoot, `query-engine-${binaryTarget}`);
+      if (!schemaSource || !querySource) continue;
+
+      // Copiar a un directorio escribible del usuario evita que Prisma intente
+      // descargar o escribir motores dentro de /opt/... en Linux.
+      const schemaEnginePath = ensureWritableEngine(schemaSource, runtimeEnginesDirectory);
+      const queryEnginePath = ensureWritableEngine(querySource, runtimeEnginesDirectory);
+      if (!schemaEnginePath || !queryEnginePath) continue;
+
+      runtimeEnv.PRISMA_SCHEMA_ENGINE_BINARY = schemaEnginePath;
+      runtimeEnv.PRISMA_QUERY_ENGINE_BINARY = queryEnginePath;
+      console.info(`Motores Prisma locales configurados para ${binaryTarget}.`);
+      return;
+    }
+
+    console.warn("No se encontraron motores Prisma empaquetados para Linux; se usará la resolución predeterminada.");
   }
 
   function initializeDatabase(serverRoot, runtimeEnv, seedInitialData) {
@@ -139,7 +182,7 @@ if (!hasSingleInstanceLock) {
           return;
         }
         console.info("Sembrando datos iniciales locales.");
-        return runNodeScript(tsxCli, ["prisma/seed.ts"], serverRoot, runtimeEnv);
+        return runNodeScript(tsxCli, [path.join(serverRoot, "prisma", "seed.ts")], serverRoot, runtimeEnv);
       })
       .then(() => console.info("Base local preparada."));
   }

@@ -88,6 +88,8 @@ interface CompletedSale {
   }>;
 }
 
+const PRODUCT_CARD_HEIGHT = "11.5rem";
+
 export default function PosVentasPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
@@ -530,7 +532,10 @@ export default function PosVentasPage() {
           </div>
 
           {/* Tarjetas de Producto Táctiles con Meat Icons */}
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
+          <div
+            className="grid min-h-0 min-w-0 flex-1 auto-rows-[11.5rem] content-start grid-cols-1 gap-3.5 overflow-y-auto overflow-x-hidden pr-1 sm:grid-cols-2 xl:grid-cols-3"
+            style={{ gridAutoRows: PRODUCT_CARD_HEIGHT, alignContent: "start" }}
+          >
             {filteredProducts.map((p) => {
               const availableStock = getAvailableStock(p.id);
               const stockNum = parseFloat(availableStock);
@@ -552,18 +557,19 @@ export default function PosVentasPage() {
                       handleSelectProduct(p);
                     }
                   }}
-                  className={`glass-card rounded-3xl p-4 transition-all flex flex-col gap-3 group relative select-none min-h-[9.75rem] hover:-translate-y-0.5 hover:shadow-md ${
+                  className={`glass-card flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden rounded-3xl p-4 transition-all group relative select-none hover:-translate-y-0.5 hover:shadow-md ${
                     isUnavailable ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]"
                   }`}
+                  style={{ height: PRODUCT_CARD_HEIGHT }}
                 >
                   {/* Código y disponibilidad */}
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="mt-0.5 shrink-0 text-[10px] font-black font-mono tracking-wider text-slate-400">
+                  <div className="flex min-w-0 shrink-0 items-start justify-between gap-2">
+                    <span className="mt-0.5 min-w-0 flex-1 truncate font-mono text-[10px] font-black tracking-wider text-slate-400">
                       {p.code}
                     </span>
                     <span
                       title={`Disponible: ${stockLabel}`}
-                      className={`inline-flex min-w-0 max-w-[72%] items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-extrabold ${
+                      className={`inline-flex min-w-0 max-w-[60%] shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-extrabold ${
                         isCriticalStock
                           ? "bg-rose-100/80 text-rose-800 border border-rose-200"
                           : isLowStock
@@ -581,18 +587,21 @@ export default function PosVentasPage() {
                   </div>
 
                   {/* Icono cárnico y nombre */}
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="shrink-0">
+                  <div className="flex min-h-0 min-w-0 flex-1 items-center gap-3 overflow-hidden">
+                    <span className="block h-12 w-12 shrink-0">
                       <MeatBadge iconId={p.iconId} size="md" />
                     </span>
-                    <h4 className="min-w-0 line-clamp-2 text-xs font-black leading-snug text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-sm">
+                    <h4
+                      className="min-w-0 line-clamp-2 break-words text-xs font-black leading-snug text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-sm"
+                      title={p.name}
+                    >
                       {p.name}
                     </h4>
                   </div>
 
                   {/* Precio y acción */}
-                  <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100/80 pt-3">
-                    <div className="min-w-0">
+                  <div className="mt-auto flex shrink-0 items-end justify-between gap-2 border-t border-slate-100/80 pt-3">
+                    <div className="min-w-0 flex-1">
                       <span
                         className="block min-w-0 max-w-full truncate font-mono text-sm font-black tabular-nums text-[#0B192C] sm:text-base"
                         title={formatCurrencyRD(p.price)}
